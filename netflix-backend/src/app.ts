@@ -1,3 +1,4 @@
+// Netflix Backend Application Server
 import express, { Application, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -15,28 +16,24 @@ import { createServer } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 
 // Import configuration
-import { connectDatabase, prisma } from '@/config/database';
-import { connectRedis } from '@/config/redis';
+import { connectDB, db as prisma } from './config/database';
+import { connectRedis, redis } from './config/redis';
 
 // Import middleware
-import { authMiddleware } from '@/middleware/auth.middleware';
-import { rateLimitMiddleware } from '@/middleware/rateLimit.middleware';
-import { cacheMiddleware } from '@/middleware/cache.middleware';
-import { analyticsMiddleware } from '@/middleware/analytics.middleware';
-import { uploadMiddleware } from '@/middleware/upload.middleware';
+import { analyticsMiddleware } from './middleware/analytics.middleware';
 
 // Import routes
-import authRoutes from '@/routes/auth.routes';
-import userRoutes from '@/routes/user.routes';
-import contentRoutes from '@/routes/content.routes';
-import streamingRoutes from '@/routes/streaming.routes';
-import recommendationRoutes from '@/routes/recommendation.routes';
-import adminRoutes from '@/routes/admin.routes';
+import authRoutes from './routes/auth.routes';
+import userRoutes from './routes/user.routes';
+import contentRoutes from './routes/content.routes';
+import streamingRoutes from './routes/streaming.routes';
+import recommendationRoutes from './routes/recommendation.routes';
+import adminRoutes from './routes/admin.routes';
 
 // Import utilities and types
-import { logger } from '@/utils/logger';
-import { ApiError } from '@/utils/apiError';
-import { ApiResponse } from '@/utils/apiResponse';
+import { logger } from './utils/logger';
+import { ApiError } from './utils/apiError';
+import { ApiResponse } from './utils/apiResponse';
 
 // Load environment variables
 dotenv.config();
@@ -56,7 +53,7 @@ dotenv.config();
 class NetflixBackendApp {
   public app: Application;
   public server: any;
-  public io: SocketIOServer;
+  public io!: SocketIOServer; // Using definite assignment assertion
   private port: number;
 
   constructor() {
@@ -124,7 +121,7 @@ class NetflixBackendApp {
     // Body parsing middleware
     this.app.use(express.json({ 
       limit: '10mb',
-      verify: (req: any, res, buf) => {
+      verify: (req: any, _res, buf) => {
         req.rawBody = buf;
       }
     }));
@@ -150,11 +147,11 @@ class NetflixBackendApp {
     this.app.use(hpp()); // Prevent HTTP Parameter Pollution attacks
     
     // XSS protection middleware
-    this.app.use((req: Request, res: Response, next: NextFunction) => {
-      if (req.body && typeof req.body === 'object') {
-        for (const key in req.body) {
-          if (typeof req.body[key] === 'string') {
-            req.body[key] = xss(req.body[key]);
+    this.app.use((_req: Request, _res: Response, next: NextFunction) => {
+      if (_req.body && typeof _req.body === 'object') {
+        for (const key in _req.body) {
+          if (typeof _req.body[key] === 'string') {
+            _req.body[key] = xss(_req.body[key]);
           }
         }
       }
@@ -187,16 +184,8 @@ class NetflixBackendApp {
     this.app.use(limiter);
     this.app.use(speedLimiter);
 
-    // Custom rate limiting middleware for different endpoints
-    this.app.use('/api/auth', rateLimitMiddleware.auth);
-    this.app.use('/api/upload', rateLimitMiddleware.upload);
-    this.app.use('/api/search', rateLimitMiddleware.search);
-
     // Analytics middleware for tracking user behavior
-    this.app.use(analyticsMiddleware.trackRequest);
-
-    // Cache middleware for performance optimization
-    this.app.use(cacheMiddleware.init);
+    this.app.use(analyticsMiddleware());
 
     // Static file serving for uploads (in development)
     if (process.env.NODE_ENV === 'development') {
@@ -211,7 +200,7 @@ class NetflixBackendApp {
     const apiPrefix = `/api/${process.env.API_VERSION || 'v1'}`;
 
     // Health check endpoints (before auth middleware)
-    this.app.get('/health', (req: Request, res: Response) => {
+    this.app.get('/health', (_req: Request, res: Response) => {
       res.status(200).json(
         new ApiResponse(200, {
           status: 'OK',
@@ -224,7 +213,7 @@ class NetflixBackendApp {
     });
 
     // Database health check
-    this.app.get('/health/db', async (req: Request, res: Response) => {
+    this.app.get('/health/db', async (_req: Request, res: Response) => {
       try {
         await prisma.$queryRaw`SELECT 1`;
         res.status(200).json(
@@ -238,9 +227,8 @@ class NetflixBackendApp {
     });
 
     // Redis health check
-    this.app.get('/health/redis', async (req: Request, res: Response) => {
+    this.app.get('/health/redis', async (_req: Request, res: Response) => {
       try {
-        const redis = await connectRedis();
         await redis.ping();
         res.status(200).json(
           new ApiResponse(200, { status: 'connected' }, 'Redis connection is healthy')
@@ -262,7 +250,7 @@ class NetflixBackendApp {
 
     // API documentation route (in development)
     if (process.env.NODE_ENV === 'development') {
-      this.app.get('/api', (req: Request, res: Response) => {
+      this.app.get('/api', (_req: Request, res: Response) => {
         res.status(200).json(
           new ApiResponse(200, {
             title: 'Netflix-like Streaming Platform API',
@@ -297,7 +285,7 @@ class NetflixBackendApp {
    */
   private initializeErrorHandling(): void {
     // Global error handler
-    this.app.use((error: any, req: Request, res: Response, next: NextFunction) => {
+    this.app.use((error: any, req: Request, res: Response, _next: NextFunction) => {
       let statusCode = 500;
       let message = 'Internal Server Error';
       let stack = undefined;
@@ -450,7 +438,7 @@ class NetflixBackendApp {
   public async start(): Promise<void> {
     try {
       // Initialize database connection
-      await connectDatabase();
+      await connectDB();
       logger.info('Database connected successfully');
 
       // Initialize Redis connection

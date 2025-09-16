@@ -1,5 +1,5 @@
-// Simplified Netflix-Like Streaming Platform Database Schema for SQLite
-// This is a development version with SQLite compatibility
+// Complete Netflix-Like Streaming Platform Database Schema for Neon DB (PostgreSQL)
+// Production-ready schema with all features including watch history
 
 generator client {
   provider = "prisma-client-js"

@@ -2,9 +2,10 @@
   "name": "netflix-backend",
   "version": "1.0.0",
   "description": "Comprehensive Netflix-like streaming platform backend with TypeScript, Express, Prisma, and PostgreSQL",
-  "main": "dist/app.js",
+  "main": "src/app.js",
+  "type": "module",
   "scripts": {
-    "dev": "nodemon src/app.ts",
+    "dev": "node src/app.js",
     "build": "tsc",
     "start": "node dist/app.js",
     "db:generate": "prisma generate",

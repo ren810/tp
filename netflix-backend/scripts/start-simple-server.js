@@ -149,6 +149,107 @@ app.get('/api/content', async (req, res) => {
   }
 });
 
+// Featured content endpoint
+app.get('/api/content/featured', async (req, res) => {
+  try {
+    const featured = await prisma.content.findMany({
+      where: {
+        isActive: true,
+        featured: true,
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        type: true,
+        posterUrl: true,
+        backdropUrl: true,
+        trailerUrl: true,
+        imdbRating: true,
+        contentRating: true,
+      },
+      take: parseInt(req.query.limit) || 10,
+      orderBy: { popularity: 'desc' },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Featured content retrieved successfully',
+      data: { featured },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve featured content',
+      error: error.message,
+    });
+  }
+});
+
+// Trending content endpoint
+app.get('/api/content/trending', async (req, res) => {
+  try {
+    const trending = await prisma.content.findMany({
+      where: {
+        isActive: true,
+        trending: true,
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        type: true,
+        posterUrl: true,
+        backdropUrl: true,
+        viewCount: true,
+        weeklyViews: true,
+        imdbRating: true,
+      },
+      take: parseInt(req.query.limit) || 20,
+      orderBy: { weeklyViews: 'desc' },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Trending content retrieved successfully',
+      data: { trending },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve trending content',
+      error: error.message,
+    });
+  }
+});
+
+// Genres endpoint
+app.get('/api/genres', async (req, res) => {
+  try {
+    const genres = await prisma.genre.findMany({
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Genres retrieved successfully',
+      data: { genres },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve genres',
+      error: error.message,
+    });
+  }
+});
+
 app.post('/api/test/seed', async (req, res) => {
   try {
     // Create a test user

@@ -1,13 +1,14 @@
-import { useState } from "react";
-import { Search, TrendingUp, Star, Play } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Search } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MediaCarousel } from "@/components/MediaCarousel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LampDemo } from "@/components/ui/lamp";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { useSearchContentQuery, useGetFeaturedContentQuery, useGetTrendingContentQuery } from "@/store/api/netflixApi";
+import { useAppSelector } from "@/store/hooks";
 
 // Import poster images
 import alienEarthPoster from "@/assets/alien-earth-poster.jpg";
@@ -112,23 +113,35 @@ const topRatedShows = [
 
 export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState("tv-shows");
+  const [showSearchResults, setShowSearchResults] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
 
-  // Handle search
-  const handleSearch = () => {
-    if (searchQuery.trim()) {
-      navigate(`/discovery?q=${encodeURIComponent(searchQuery)}`);
-    } else {
-      navigate('/discovery');
-    }
+  // API queries
+  const { data: searchResults, isLoading: searchLoading } = useSearchContentQuery(
+    { q: searchQuery, limit: 10 },
+    { skip: !searchQuery || searchQuery.length < 2 }
+  );
+  
+  const { data: featuredContent } = useGetFeaturedContentQuery({ limit: 10 });
+  const { data: trendingContent } = useGetTrendingContentQuery({ limit: 10 });
+
+  // Handle search input changes
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setShowSearchResults(value.length > 0);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleSearch();
+    if (e.key === 'Enter' && searchQuery.trim()) {
+      navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
     }
+  };
+
+  // Handle clicking on a search result
+  const handleContentClick = (contentId: string) => {
+    navigate(`/show/${contentId}`);
   };
 
   return (
@@ -149,35 +162,62 @@ export default function HomePage() {
                     type="search"
                     placeholder="Search movies, TV shows, actors..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => handleSearchChange(e.target.value)}
                     onKeyPress={handleKeyPress}
                     className="pl-12 h-14 text-lg bg-card/80 border-border/50 focus:border-primary/50 shadow-stream backdrop-blur-sm"
                   />
                 </div>
-              </div>
-
-              {/* Search Button */}
-              <div className="z-10 relative">
-                <Button onClick={handleSearch} size="lg" className="shadow-stream hover:shadow-glow">
-                  <Search className="mr-2 h-5 w-5" />
-                  Search
-                </Button>
-              </div>
-
-              {/* Quick Navigation */}
-              <div className="flex gap-4 z-10 relative">
-                <Button variant="outline" onClick={() => navigate('/discovery')} className="bg-card/50 hover:bg-card/70">
-                  <TrendingUp className="mr-2 h-4 w-4" />
-                  Trending
-                </Button>
-                <Button variant="outline" onClick={() => navigate('/browse')} className="bg-card/50 hover:bg-card/70">
-                  <Play className="mr-2 h-4 w-4" />
-                  Browse
-                </Button>
-                <Button variant="outline" onClick={() => navigate('/profile')} className="bg-card/50 hover:bg-card/70">
-                  <Star className="mr-2 h-4 w-4" />
-                  My List
-                </Button>
+                
+                {/* Search Results Dropdown */}
+                {showSearchResults && searchQuery.length > 1 && (
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-card/95 backdrop-blur-sm border border-border/50 rounded-lg shadow-stream max-h-96 overflow-y-auto z-50">
+                    {searchLoading ? (
+                      <div className="p-4 text-center text-muted-foreground">
+                        Searching...
+                      </div>
+                    ) : searchResults?.data?.content?.length ? (
+                      <div className="p-2">
+                        {searchResults.data.content.map((item: any) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center gap-3 p-3 hover:bg-accent/50 rounded-md cursor-pointer transition-colors"
+                            onClick={() => handleContentClick(item.id)}
+                          >
+                            <img 
+                              src={item.posterUrl} 
+                              alt={item.title}
+                              className="w-12 h-16 object-cover rounded"
+                            />
+                            <div className="flex-1">
+                              <h4 className="font-medium">{item.title}</h4>
+                              <p className="text-sm text-muted-foreground">
+                                {item.type} • {item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A'}
+                              </p>
+                              {item.imdbRating && (
+                                <div className="text-xs text-yellow-500">★ {item.imdbRating}</div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        {searchResults.data.content.length > 0 && (
+                          <div className="p-3 border-t border-border/50">
+                            <Button 
+                              variant="ghost" 
+                              className="w-full"
+                              onClick={() => navigate(`/search?q=${encodeURIComponent(searchQuery)}`)}
+                            >
+                              View all results
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ) : searchQuery.length > 1 ? (
+                      <div className="p-4 text-center text-muted-foreground">
+                        No results found for "{searchQuery}"
+                      </div>
+                    ) : null}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -186,8 +226,43 @@ export default function HomePage() {
 
       {/* Content Sections */}
       <div className="container mx-auto px-4 pb-12 space-y-8 -mt-40 z-100">
-        <MediaCarousel title="In Cinemas" items={onTheAirShows} showViewMore={true} />
-        <MediaCarousel title="Top Rated" items={topRatedShows} showViewMore={true} />
+        {/* Featured Content */}
+        {featuredContent?.data?.featured && (
+          <MediaCarousel 
+            title="Featured" 
+            items={featuredContent.data.featured.map((item: any) => ({
+              id: item.id,
+              title: item.title,
+              type: item.type,
+              year: item.releaseDate ? new Date(item.releaseDate).getFullYear() : null,
+              poster: item.posterUrl
+            }))}
+            showViewMore={true} 
+          />
+        )}
+        
+        {/* Trending Content */}
+        {trendingContent?.data?.trending && (
+          <MediaCarousel 
+            title="Trending Now" 
+            items={trendingContent.data.trending.map((item: any) => ({
+              id: item.id,
+              title: item.title,
+              type: item.type,
+              year: item.releaseDate ? new Date(item.releaseDate).getFullYear() : null,
+              poster: item.posterUrl
+            }))}
+            showViewMore={true} 
+          />
+        )}
+        
+        {/* Fallback to mock data if API data is not available */}
+        {(!featuredContent?.data?.featured || !trendingContent?.data?.trending) && (
+          <>
+            <MediaCarousel title="In Cinemas" items={onTheAirShows} showViewMore={true} />
+            <MediaCarousel title="Top Rated" items={topRatedShows} showViewMore={true} />
+          </>
+        )}
       </div>
 
       {/* Back to top button */}

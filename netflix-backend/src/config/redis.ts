@@ -15,7 +15,7 @@
  */
 
 import Redis from 'ioredis';
-import Logger from '../utils/logger';
+import { Logger } from '../utils/logger';
 
 // This will hold our Redis connection
 let redisClient: Redis | null = null;
