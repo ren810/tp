@@ -1,38 +1,85 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Heart, Play, Trash2 } from 'lucide-react';
+import { Heart, Play, Trash2, Loader2 } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useGetFavoritesQuery, useRemoveFromFavoritesMutation } from '@/store/api/netflixApi';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { addToast } from '@/store/slices/uiSlice';
+import { netflixApiService, Movie, Series } from '@/lib/netflixApiService';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+
+interface FavoriteItem {
+  id: string;
+  movieId?: string;
+  seriesId?: string;
+  addedAt: string;
+  movie?: Movie;
+  series?: Series;
+}
 
 export default function FavoritesPage() {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
   const { toast } = useToast();
-  const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const { isAuthenticated } = useAuth();
   
-  const { data: favoritesData, isLoading, error, refetch } = useGetFavoritesQuery(undefined, {
-    skip: !isAuthenticated
-  });
-  const [removeFromFavorites, { isLoading: isRemoving }] = useRemoveFromFavoritesMutation();
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  // Load favorites data
+  useEffect(() => {
+    const loadFavorites = async () => {
+      if (!isAuthenticated) {
+        setLoading(false);
+        return;
+      }
+      
+      try {
+        setLoading(true);
+        setError(null);
+        
+        const response = await netflixApiService.user.getMyList();
+        if (response.data?.success) {
+          setFavorites(response.data.data);
+        } else {
+          setError('Failed to load favorites');
+        }
+      } catch (err: any) {
+        console.error('Error loading favorites:', err);
+        setError(err.response?.data?.message || 'Failed to load favorites');
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    loadFavorites();
+  }, [isAuthenticated]);
 
   const handleRemoveFavorite = async (contentId: string, title: string) => {
+    setRemoving(contentId);
+    
     try {
-      await removeFromFavorites(contentId).unwrap();
+      await netflixApiService.user.removeFromMyList(contentId);
+      
+      // Remove from local state
+      setFavorites(prev => prev.filter(item => 
+        (item.movieId !== contentId && item.seriesId !== contentId)
+      ));
+      
       toast({
         title: "Removed from favorites",
-        description: `${title} has been removed from your favorites.`,
+        description: `${title} has been removed from your list.`,
       });
-      refetch();
     } catch (error: any) {
+      console.error('Error removing from favorites:', error);
       toast({
         title: "Error",
-        description: error.data?.message || "Failed to remove from favorites.",
+        description: error.response?.data?.message || "Failed to remove from favorites.",
         variant: "destructive",
       });
+    } finally {
+      setRemoving(null);
     }
   };
 
@@ -64,12 +111,15 @@ export default function FavoritesPage() {
     );
   }
 
-  if (isLoading) {
+  if (loading) {
     return (
       <div className="min-h-screen gradient-background">
         <Header />
         <div className="container mx-auto px-4 pt-24">
-          <h1 className="text-3xl font-bold mb-8">My Favorites</h1>
+          <div className="flex items-center gap-3 mb-8">
+            <Heart className="h-8 w-8 text-red-500" />
+            <h1 className="text-3xl font-bold">My Favorites</h1>
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {Array.from({ length: 10 }).map((_, i) => (
               <div key={i} className="aspect-[2/3] bg-card/50 animate-pulse rounded-lg" />
@@ -85,13 +135,16 @@ export default function FavoritesPage() {
       <div className="min-h-screen gradient-background">
         <Header />
         <div className="container mx-auto px-4 pt-24">
-          <h1 className="text-3xl font-bold mb-8">My Favorites</h1>
+          <div className="flex items-center gap-3 mb-8">
+            <Heart className="h-8 w-8 text-red-500" />
+            <h1 className="text-3xl font-bold">My Favorites</h1>
+          </div>
           <div className="text-center py-12">
             <p className="text-destructive mb-2">Error loading favorites</p>
             <p className="text-muted-foreground text-sm mb-4">
-              Please try again or check your connection
+              {error}
             </p>
-            <Button onClick={() => refetch()}>
+            <Button onClick={() => window.location.reload()}>
               Try Again
             </Button>
           </div>
@@ -99,8 +152,6 @@ export default function FavoritesPage() {
       </div>
     );
   }
-
-  const favorites = favoritesData?.data?.favorites || [];
 
   return (
     <div className="min-h-screen gradient-background">
@@ -125,61 +176,75 @@ export default function FavoritesPage() {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {favorites.map((item: any) => (
-              <Card key={item.id} className="group overflow-hidden hover:shadow-lg transition-shadow">
-                <CardContent className="p-0">
-                  <div className="aspect-[2/3] relative">
-                    <img
-                      src={item.posterUrl}
-                      alt={item.title}
-                      className="w-full h-full object-cover cursor-pointer"
-                      onClick={() => handleViewDetails(item.id)}
-                      loading="lazy"
-                    />
-                    
-                    {/* Overlay with actions */}
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => handlePlayContent(item.id)}
-                        >
-                          <Play className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => handleRemoveFavorite(item.id, item.title)}
-                          disabled={isRemoving}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+            {favorites.map((item: FavoriteItem) => {
+              const content = item.movie || item.series;
+              const contentId = item.movieId || item.seriesId;
+              const contentType = item.movie ? 'Movie' : 'Series';
+              
+              if (!content || !contentId) return null;
+              
+              return (
+                <Card key={item.id} className="group overflow-hidden hover:shadow-lg transition-shadow">
+                  <CardContent className="p-0">
+                    <div className="aspect-[2/3] relative">
+                      <img
+                        src={content.thumbnailUrl}
+                        alt={content.title}
+                        className="w-full h-full object-cover cursor-pointer"
+                        onClick={() => handleViewDetails(contentId)}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.src = "https://images.unsplash.com/photo-1489599510025-4ca6e7e6c727?w=300&h=450&fit=crop";
+                        }}
+                      />
+                      
+                      {/* Overlay with actions */}
+                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handlePlayContent(contentId)}
+                            disabled={removing === contentId}
+                          >
+                            <Play className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => handleRemoveFavorite(contentId, content.title)}
+                            disabled={removing === contentId}
+                          >
+                            {removing === contentId ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="absolute top-2 right-2 bg-black/80 text-white px-2 py-1 rounded text-xs">
+                        {content.ageRating}
                       </div>
                     </div>
-
-                    {item.imdbRating && (
-                      <div className="absolute top-2 right-2 bg-black/80 text-white px-2 py-1 rounded text-xs">
-                        ★ {item.imdbRating}
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="p-3">
-                    <h3 
-                      className="font-medium truncate cursor-pointer hover:text-primary" 
-                      title={item.title}
-                      onClick={() => handleViewDetails(item.id)}
-                    >
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {item.type} • {item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A'}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    
+                    <div className="p-3">
+                      <h3 
+                        className="font-medium truncate cursor-pointer hover:text-primary" 
+                        title={content.title}
+                        onClick={() => handleViewDetails(contentId)}
+                      >
+                        {content.title}
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        {contentType} • {content.year}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>

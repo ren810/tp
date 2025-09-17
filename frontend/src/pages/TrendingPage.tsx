@@ -1,62 +1,111 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { TrendingUp, Play, Heart, Bookmark } from 'lucide-react';
+import { TrendingUp, Play, Heart, Bookmark, Loader2 } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useGetTrendingContentQuery, useAddToFavoritesMutation, useAddToWatchlistMutation } from '@/store/api/netflixApi';
+import { netflixApiService, Movie, Series } from '@/lib/netflixApiService';
 import { useAppSelector } from '@/store/hooks';
 import { useToast } from '@/hooks/use-toast';
+
+type TrendingContent = (Movie | Series) & {
+  type: 'movie' | 'series';
+  weeklyViews?: number;
+};
 
 export default function TrendingPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
   
-  const { data: trendingData, isLoading, error } = useGetTrendingContentQuery({ limit: 50 });
-  const [addToFavorites, { isLoading: addingToFavorites }] = useAddToFavoritesMutation();
-  const [addToWatchlist, { isLoading: addingToWatchlist }] = useAddToWatchlistMutation();
+  const [trendingMovies, setTrendingMovies] = useState<Movie[]>([]);
+  const [trendingSeries, setTrendingSeries] = useState<Series[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [addingToFavorites, setAddingToFavorites] = useState<string | null>(null);
+  const [addingToWatchlist, setAddingToWatchlist] = useState<string | null>(null);
 
-  const handleAddToFavorites = async (contentId: string, title: string, e: React.MouseEvent) => {
+  // Load trending content
+  useEffect(() => {
+    const loadTrendingContent = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        // Fetch both trending movies and series
+        const [moviesResponse, seriesResponse] = await Promise.all([
+          netflixApiService.movies.getTrending({ limit: 25 }),
+          netflixApiService.series.getTrending({ limit: 25 })
+        ]);
+        
+        if (moviesResponse.data?.success && seriesResponse.data?.success) {
+          setTrendingMovies(moviesResponse.data.data || []);
+          setTrendingSeries(seriesResponse.data.data || []);
+        } else {
+          setError('Failed to load trending content');
+        }
+      } catch (err: any) {
+        console.error('Error loading trending content:', err);
+        setError(err.response?.data?.message || 'Failed to load trending content');
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    loadTrendingContent();
+  }, []);
+
+  const handleAddToFavorites = async (contentId: string, title: string, contentType: 'movie' | 'series', e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isAuthenticated) {
       navigate('/login');
       return;
     }
     
+    setAddingToFavorites(contentId);
+    
     try {
-      await addToFavorites({ contentId }).unwrap();
+      await netflixApiService.user.addToMyList(contentId, contentType);
       toast({
-        title: "Added to favorites",
-        description: `${title} has been added to your favorites.`,
+        title: "Added to My List",
+        description: `${title} has been added to your list.`,
       });
     } catch (error: any) {
+      console.error('Error adding to favorites:', error);
       toast({
         title: "Error",
-        description: error.data?.message || "Failed to add to favorites.",
+        description: error.response?.data?.message || "Failed to add to favorites.",
         variant: "destructive",
       });
+    } finally {
+      setAddingToFavorites(null);
     }
   };
 
-  const handleAddToWatchlist = async (contentId: string, title: string, e: React.MouseEvent) => {
+  const handleAddToWatchlist = async (contentId: string, title: string, contentType: 'movie' | 'series', e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isAuthenticated) {
       navigate('/login');
       return;
     }
     
+    setAddingToWatchlist(contentId);
+    
     try {
-      await addToWatchlist({ contentId }).unwrap();
+      await netflixApiService.user.addToMyList(contentId, contentType);
       toast({
-        title: "Added to watchlist",
+        title: "Added to Watchlist",
         description: `${title} has been added to your watchlist.`,
       });
     } catch (error: any) {
+      console.error('Error adding to watchlist:', error);
       toast({
         title: "Error",
-        description: error.data?.message || "Failed to add to watchlist.",
+        description: error.response?.data?.message || "Failed to add to watchlist.",
         variant: "destructive",
       });
+    } finally {
+      setAddingToWatchlist(null);
     }
   };
 
@@ -69,7 +118,11 @@ export default function TrendingPage() {
     navigate(`/watch/${contentId}`);
   };
 
-  const trending = trendingData?.data?.trending || [];
+  // Combine movies and series with type information
+  const trendingContent: TrendingContent[] = [
+    ...trendingMovies.map(movie => ({ ...movie, type: 'movie' as const })),
+    ...trendingSeries.map(series => ({ ...series, type: 'series' as const }))
+  ].sort((a, b) => (b.views || 0) - (a.views || 0)); // Sort by views if available
 
   return (
     <div className="min-h-screen gradient-background">
@@ -78,14 +131,14 @@ export default function TrendingPage() {
         <div className="flex items-center gap-3 mb-8">
           <TrendingUp className="h-8 w-8 text-red-500" />
           <h1 className="text-3xl font-bold">Trending Now</h1>
-          <span className="text-muted-foreground">({trending.length})</span>
+          <span className="text-muted-foreground">({trendingContent.length})</span>
         </div>
 
         <p className="text-muted-foreground mb-8">
           Discover what's hot right now - the most popular movies and shows everyone's watching
         </p>
 
-        {isLoading ? (
+        {loading ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {Array.from({ length: 20 }).map((_, i) => (
               <div key={i} className="aspect-[2/3] bg-card/50 animate-pulse rounded-lg" />
@@ -95,13 +148,13 @@ export default function TrendingPage() {
           <div className="text-center py-12">
             <p className="text-destructive mb-2">Error loading trending content</p>
             <p className="text-muted-foreground text-sm mb-4">
-              Please try again or check your connection
+              {error}
             </p>
             <Button onClick={() => window.location.reload()}>
               Try Again
             </Button>
           </div>
-        ) : trending.length === 0 ? (
+        ) : trendingContent.length === 0 ? (
           <div className="text-center py-12">
             <TrendingUp className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
             <h2 className="text-2xl font-semibold mb-2">No trending content available</h2>
@@ -111,7 +164,7 @@ export default function TrendingPage() {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {trending.map((item: any, index: number) => (
+            {trendingContent.map((item: TrendingContent, index: number) => (
               <Card 
                 key={item.id} 
                 className="group overflow-hidden cursor-pointer hover:shadow-lg transition-shadow relative"
@@ -120,10 +173,13 @@ export default function TrendingPage() {
                 <CardContent className="p-0">
                   <div className="aspect-[2/3] relative">
                     <img
-                      src={item.posterUrl}
+                      src={item.thumbnailUrl}
                       alt={item.title}
                       className="w-full h-full object-cover"
                       loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.src = "https://images.unsplash.com/photo-1489599510025-4ca6e7e6c727?w=300&h=450&fit=crop";
+                      }}
                     />
                     
                     {/* Trending Badge */}
@@ -146,29 +202,35 @@ export default function TrendingPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={(e) => handleAddToFavorites(item.id, item.title, e)}
-                              disabled={addingToFavorites}
+                              onClick={(e) => handleAddToFavorites(item.id, item.title, item.type, e)}
+                              disabled={addingToFavorites === item.id}
                             >
-                              <Heart className="h-4 w-4" />
+                              {addingToFavorites === item.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Heart className="h-4 w-4" />
+                              )}
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={(e) => handleAddToWatchlist(item.id, item.title, e)}
-                              disabled={addingToWatchlist}
+                              onClick={(e) => handleAddToWatchlist(item.id, item.title, item.type, e)}
+                              disabled={addingToWatchlist === item.id}
                             >
-                              <Bookmark className="h-4 w-4" />
+                              {addingToWatchlist === item.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Bookmark className="h-4 w-4" />
+                              )}
                             </Button>
                           </>
                         )}
                       </div>
                     </div>
 
-                    {item.imdbRating && (
-                      <div className="absolute top-2 right-2 bg-black/80 text-white px-2 py-1 rounded text-xs">
-                        ★ {item.imdbRating}
-                      </div>
-                    )}
+                    <div className="absolute top-2 right-2 bg-black/80 text-white px-2 py-1 rounded text-xs">
+                      {item.ageRating}
+                    </div>
                   </div>
                   
                   <div className="p-3">
@@ -176,11 +238,11 @@ export default function TrendingPage() {
                       {item.title}
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                      {item.type} • {item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A'}
+                      {item.type === 'movie' ? 'Movie' : 'Series'} • {item.year}
                     </p>
-                    {item.weeklyViews && (
+                    {'views' in item && item.views && (
                       <p className="text-xs text-orange-500 mt-1">
-                        🔥 {item.weeklyViews.toLocaleString()} views this week
+                        🔥 {item.views.toLocaleString()} views
                       </p>
                     )}
                   </div>

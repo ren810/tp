@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Filter, Grid, List, Heart, Bookmark, Play } from 'lucide-react';
 import { Header } from '@/components/Header';
@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useBrowseContentQuery, useGetGenresQuery, useAddToFavoritesMutation, useAddToWatchlistMutation } from '@/store/api/netflixApi';
+import { netflixApiService, Movie, Series } from '@/lib/netflixApiService';
 import { useAppSelector } from '@/store/hooks';
 import { useToast } from '@/hooks/use-toast';
 
@@ -33,17 +33,77 @@ export default function BrowsePage() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [activeTab, setActiveTab] = useState('all');
 
-  // API queries
-  const { data: browseData, isLoading, error } = useBrowseContentQuery({
-    ...filters,
-    page,
-    limit: 20,
-    ...(activeTab !== 'all' && { type: activeTab.toUpperCase() }),
-  });
+  // State management
+  const [content, setContent] = useState<(Movie | Series)[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [addingToFavorites, setAddingToFavorites] = useState(false);
+  const [addingToWatchlist, setAddingToWatchlist] = useState(false);
 
-  const { data: genresData } = useGetGenresQuery();
-  const [addToFavorites, { isLoading: addingToFavorites }] = useAddToFavoritesMutation();
-  const [addToWatchlist, { isLoading: addingToWatchlist }] = useAddToWatchlistMutation();
+  // Load content
+  const loadContent = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      
+      let response;
+      
+      if (activeTab === 'all') {
+        // Load both movies and series
+        const [moviesRes, seriesRes] = await Promise.all([
+          netflixApiService.movies.getAll({
+            ...filters,
+            page,
+            limit: 10,
+          }),
+          netflixApiService.series.getAll({
+            ...filters,
+            page,
+            limit: 10,
+          })
+        ]);
+        
+        const movies = moviesRes.data?.success ? moviesRes.data.data : [];
+        const series = seriesRes.data?.success ? seriesRes.data.data : [];
+        
+        setContent([...movies, ...series]);
+      } else if (activeTab === 'movie') {
+        response = await netflixApiService.movies.getAll({
+          ...filters,
+          page,
+          limit: 20,
+        });
+        
+        if (response.data?.success) {
+          setContent(response.data.data);
+        } else {
+          setContent([]);
+        }
+      } else {
+        response = await netflixApiService.series.getAll({
+          ...filters,
+          page,
+          limit: 20,
+        });
+        
+        if (response.data?.success) {
+          setContent(response.data.data);
+        } else {
+          setContent([]);
+        }
+      }
+    } catch (err) {
+      console.error('Error loading content:', err);
+      setError('Failed to load content');
+      setContent([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadContent();
+  }, [filters, page, activeTab]);
 
   const handleFilterChange = (key: string, value: string) => {
     setFilters(prev => ({ ...prev, [key]: value }));
@@ -63,7 +123,12 @@ export default function BrowsePage() {
     }
     
     try {
-      await addToFavorites({ contentId }).unwrap();
+      setAddingToFavorites(true);
+      // Determine if it's a movie or series based on activeTab or content type
+      const item = content.find(c => c.id === contentId);
+      const type = 'videoUrl' in (item || {}) ? 'movie' : 'series';
+      
+      await netflixApiService.user.addToMyList(contentId, type);
       toast({
         title: "Added to favorites",
         description: `${title} has been added to your favorites.`,
@@ -71,9 +136,11 @@ export default function BrowsePage() {
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.data?.message || "Failed to add to favorites.",
+        description: error.response?.data?.message || "Failed to add to favorites.",
         variant: "destructive",
       });
+    } finally {
+      setAddingToFavorites(false);
     }
   };
 
@@ -85,7 +152,12 @@ export default function BrowsePage() {
     }
     
     try {
-      await addToWatchlist({ contentId }).unwrap();
+      setAddingToWatchlist(true);
+      // Determine if it's a movie or series
+      const item = content.find(c => c.id === contentId);
+      const type = 'videoUrl' in (item || {}) ? 'movie' : 'series';
+      
+      await netflixApiService.user.addToMyList(contentId, type);
       toast({
         title: "Added to watchlist",
         description: `${title} has been added to your watchlist.`,
@@ -93,9 +165,11 @@ export default function BrowsePage() {
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.data?.message || "Failed to add to watchlist.",
+        description: error.response?.data?.message || "Failed to add to watchlist.",
         variant: "destructive",
       });
+    } finally {
+      setAddingToWatchlist(false);
     }
   };
 
@@ -108,7 +182,7 @@ export default function BrowsePage() {
     navigate(`/watch/${contentId}`);
   };
 
-  const content = browseData?.data?.content || [];
+  // Content is now managed by local state
 
   return (
     <div className="min-h-screen gradient-background">
@@ -124,11 +198,10 @@ export default function BrowsePage() {
 
         {/* Content Type Tabs */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="mb-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="movie">Movies</TabsTrigger>
-            <TabsTrigger value="tv_show">TV Shows</TabsTrigger>
-            <TabsTrigger value="documentary">Documentaries</TabsTrigger>
+            <TabsTrigger value="series">TV Series</TabsTrigger>
           </TabsList>
         </Tabs>
 
@@ -136,21 +209,23 @@ export default function BrowsePage() {
         <div className="flex flex-col md:flex-row gap-4 mb-6">
           {/* Filters */}
           <div className="flex gap-4 flex-wrap flex-1">
-            {genresData?.data?.genres && (
-              <Select value={filters.genre} onValueChange={(value) => handleFilterChange('genre', value)}>
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder="Genre" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">All Genres</SelectItem>
-                  {genresData.data.genres.map((genre: any) => (
-                    <SelectItem key={genre.id} value={genre.slug}>
-                      {genre.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            <Select value={filters.genre} onValueChange={(value) => handleFilterChange('genre', value)}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Genre" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All Genres</SelectItem>
+                <SelectItem value="Action">Action</SelectItem>
+                <SelectItem value="Drama">Drama</SelectItem>
+                <SelectItem value="Comedy">Comedy</SelectItem>
+                <SelectItem value="Horror">Horror</SelectItem>
+                <SelectItem value="Sci-Fi">Sci-Fi</SelectItem>
+                <SelectItem value="Romance">Romance</SelectItem>
+                <SelectItem value="Thriller">Thriller</SelectItem>
+                <SelectItem value="Animation">Animation</SelectItem>
+                <SelectItem value="Adventure">Adventure</SelectItem>
+              </SelectContent>
+            </Select>
 
             <Select value={filters.year} onValueChange={(value) => handleFilterChange('year', value)}>
               <SelectTrigger className="w-[120px]">
@@ -248,140 +323,154 @@ export default function BrowsePage() {
           <>
             {viewMode === 'grid' ? (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                {content.map((item: any) => (
-                  <Card 
-                    key={item.id} 
-                    className="group overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
-                    onClick={() => handleContentClick(item.id)}
-                  >
-                    <CardContent className="p-0">
-                      <div className="aspect-[2/3] relative">
-                        <img
-                          src={item.posterUrl}
-                          alt={item.title}
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                        
-                        {/* Overlay with actions */}
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={(e) => handlePlayContent(item.id, e)}
-                            >
-                              <Play className="h-4 w-4" />
-                            </Button>
-                            {isAuthenticated && (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => handleAddToFavorites(item.id, item.title, e)}
-                                  disabled={addingToFavorites}
-                                >
-                                  <Heart className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => handleAddToWatchlist(item.id, item.title, e)}
-                                  disabled={addingToWatchlist}
-                                >
-                                  <Bookmark className="h-4 w-4" />
-                                </Button>
-                              </>
-                            )}
+                {content.map((item: Movie | Series) => {
+                  const isMovie = 'videoUrl' in item;
+                  return (
+                    <Card 
+                      key={item.id} 
+                      className="group overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
+                      onClick={() => handleContentClick(item.id)}
+                    >
+                      <CardContent className="p-0">
+                        <div className="aspect-[2/3] relative">
+                          <img
+                            src={item.thumbnailUrl}
+                            alt={item.title}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.src = "https://images.unsplash.com/photo-1489599510025-4ca6e7e6c727?w=300&h=450&fit=crop";
+                            }}
+                          />
+                          
+                          {/* Overlay with actions */}
+                          <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={(e) => handlePlayContent(item.id, e)}
+                              >
+                                <Play className="h-4 w-4" />
+                              </Button>
+                              {isAuthenticated && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={(e) => handleAddToFavorites(item.id, item.title, e)}
+                                    disabled={addingToFavorites}
+                                  >
+                                    <Heart className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={(e) => handleAddToWatchlist(item.id, item.title, e)}
+                                    disabled={addingToWatchlist}
+                                  >
+                                    <Bookmark className="h-4 w-4" />
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="absolute top-2 right-2 bg-black/80 text-white px-2 py-1 rounded text-xs">
+                            {item.ageRating}
                           </div>
                         </div>
-
-                        {item.imdbRating && (
-                          <div className="absolute top-2 right-2 bg-black/80 text-white px-2 py-1 rounded text-xs">
-                            ★ {item.imdbRating}
-                          </div>
-                        )}
-                      </div>
-                      
-                      <div className="p-3">
-                        <h3 className="font-medium truncate" title={item.title}>
-                          {item.title}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          {item.type} • {item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A'}
-                        </p>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                        
+                        <div className="p-3">
+                          <h3 className="font-medium truncate" title={item.title}>
+                            {item.title}
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
+                            {isMovie ? 'Movie' : 'Series'} • {item.year}
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             ) : (
               <div className="space-y-4">
-                {content.map((item: any) => (
-                  <Card 
-                    key={item.id} 
-                    className="cursor-pointer hover:shadow-lg transition-shadow"
-                    onClick={() => handleContentClick(item.id)}
-                  >
-                    <CardContent className="p-4">
-                      <div className="flex gap-4">
-                        <img
-                          src={item.posterUrl}
-                          alt={item.title}
-                          className="w-20 h-28 object-cover rounded"
-                          loading="lazy"
-                        />
-                        <div className="flex-1">
-                          <div className="flex justify-between items-start mb-2">
-                            <h3 className="font-semibold text-lg">{item.title}</h3>
-                            {item.imdbRating && (
+                {content.map((item: Movie | Series) => {
+                  const isMovie = 'videoUrl' in item;
+                  return (
+                    <Card 
+                      key={item.id} 
+                      className="cursor-pointer hover:shadow-lg transition-shadow"
+                      onClick={() => handleContentClick(item.id)}
+                    >
+                      <CardContent className="p-4">
+                        <div className="flex gap-4">
+                          <img
+                            src={item.thumbnailUrl}
+                            alt={item.title}
+                            className="w-20 h-28 object-cover rounded"
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.src = "https://images.unsplash.com/photo-1489599510025-4ca6e7e6c727?w=300&h=450&fit=crop";
+                            }}
+                          />
+                          <div className="flex-1">
+                            <div className="flex justify-between items-start mb-2">
+                              <h3 className="font-semibold text-lg">{item.title}</h3>
                               <div className="flex items-center gap-1 text-yellow-500">
-                                <span>★</span>
-                                <span className="text-sm">{item.imdbRating}</span>
+                                <span className="text-sm bg-black/80 text-white px-2 py-1 rounded">
+                                  {item.ageRating}
+                                </span>
                               </div>
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-2">
+                              {isMovie ? 'Movie' : 'Series'} • {item.year} • {isMovie ? 'director' in item ? (item as Movie).director : '' : (item as Series).creator}
+                            </p>
+                            <p className="text-sm line-clamp-2">{item.description}</p>
+                            {isMovie && (
+                              <p className="text-xs text-muted-foreground mt-1">
+                                Duration: {(item as Movie).duration} min • Views: {(item as Movie).views}
+                              </p>
                             )}
-                          </div>
-                          <p className="text-sm text-muted-foreground mb-2">
-                            {item.type} • {item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A'} • {item.contentRating}
-                          </p>
-                          <p className="text-sm line-clamp-2">{item.description}</p>
-                          
-                          <div className="flex gap-2 mt-3">
-                            <Button
-                              size="sm"
-                              onClick={(e) => handlePlayContent(item.id, e)}
-                            >
-                              <Play className="h-4 w-4 mr-2" />
-                              Play
-                            </Button>
-                            {isAuthenticated && (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => handleAddToFavorites(item.id, item.title, e)}
-                                  disabled={addingToFavorites}
-                                >
-                                  <Heart className="h-4 w-4 mr-2" />
-                                  Favorite
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => handleAddToWatchlist(item.id, item.title, e)}
-                                  disabled={addingToWatchlist}
-                                >
-                                  <Bookmark className="h-4 w-4 mr-2" />
-                                  Watchlist
-                                </Button>
-                              </>
-                            )}
+                            
+                            <div className="flex gap-2 mt-3">
+                              <Button
+                                size="sm"
+                                onClick={(e) => handlePlayContent(item.id, e)}
+                              >
+                                <Play className="h-4 w-4 mr-2" />
+                                Play
+                              </Button>
+                              {isAuthenticated && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={(e) => handleAddToFavorites(item.id, item.title, e)}
+                                    disabled={addingToFavorites}
+                                  >
+                                    <Heart className="h-4 w-4 mr-2" />
+                                    Favorite
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={(e) => handleAddToWatchlist(item.id, item.title, e)}
+                                    disabled={addingToWatchlist}
+                                  >
+                                    <Bookmark className="h-4 w-4 mr-2" />
+                                    Watchlist
+                                  </Button>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             )}
 

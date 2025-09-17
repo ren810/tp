@@ -6,9 +6,9 @@ import type {
   Content, 
   User, 
   UserProfile 
-} from '@/lib/api';
+} from '@/lib/netflixApiService';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 // Base query with auth header
 const baseQuery = fetchBaseQuery({
@@ -77,7 +77,7 @@ export const netflixApi = createApi({
   endpoints: (builder) => ({
     // Authentication endpoints
     login: builder.mutation<
-      ApiResponse<{ user: User; tokens: { accessToken: string; refreshToken: string } }>,
+      any,
       { email: string; password: string; deviceInfo?: any }
     >({
       query: (credentials) => ({
@@ -115,7 +115,7 @@ export const netflixApi = createApi({
     }),
 
     getCurrentUser: builder.query<ApiResponse<User>, void>({
-      query: () => '/user/profile',
+      query: () => '/auth/me',
       providesTags: ['Auth', 'User'],
     }),
 
@@ -136,7 +136,7 @@ export const netflixApi = createApi({
       }
     >({
       query: (params) => ({
-        url: '/content/search',
+        url: '/movies',
         params: params,
       }),
       providesTags: ['Content'],
@@ -157,7 +157,7 @@ export const netflixApi = createApi({
       }
     >({
       query: (params) => ({
-        url: '/content',
+        url: '/movies',
         params: params,
       }),
       providesTags: ['Content'],
@@ -168,8 +168,8 @@ export const netflixApi = createApi({
       { limit?: number; includeHero?: boolean }
     >({
       query: (params = {}) => ({
-        url: '/content/featured',
-        params: params,
+        url: '/movies',
+        params: { ...params, featured: true },
       }),
       providesTags: ['Content'],
     }),
@@ -179,7 +179,7 @@ export const netflixApi = createApi({
       { id: string; includeUserData?: boolean }
     >({
       query: ({ id, ...params }) => ({
-        url: `/content/${id}`,
+        url: `/movies/${id}`,
         params: params,
       }),
       providesTags: (result, error, { id }) => [
@@ -193,7 +193,7 @@ export const netflixApi = createApi({
       { type?: string; timeframe?: string; limit?: number }
     >({
       query: (params = {}) => ({
-        url: '/content/trending',
+        url: '/movies/trending',
         params: params,
       }),
       providesTags: ['Content'],

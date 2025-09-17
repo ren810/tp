@@ -1,62 +1,146 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Star, Play, Heart, Bookmark } from 'lucide-react';
+import { Star, Play, Heart, Bookmark, Loader2 } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useGetFeaturedContentQuery, useAddToFavoritesMutation, useAddToWatchlistMutation } from '@/store/api/netflixApi';
-import { useAppSelector } from '@/store/hooks';
+import { netflixApiService, Movie, Series } from '@/lib/netflixApiService';
 import { useToast } from '@/hooks/use-toast';
+
+type FeaturedContent = (Movie | Series) & {
+  type: 'movie' | 'series';
+  posterUrl?: string;
+  imdbRating?: number;
+};
 
 export default function FeaturedPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { isAuthenticated } = useAppSelector((state) => state.auth);
   
-  const { data: featuredData, isLoading, error } = useGetFeaturedContentQuery({ limit: 50 });
-  const [addToFavorites, { isLoading: addingToFavorites }] = useAddToFavoritesMutation();
-  const [addToWatchlist, { isLoading: addingToWatchlist }] = useAddToWatchlistMutation();
+  // State management
+  const [featuredContent, setFeaturedContent] = useState<FeaturedContent[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [addingToFavorites, setAddingToFavorites] = useState<string | null>(null);
+  const [addingToWatchlist, setAddingToWatchlist] = useState<string | null>(null);
 
-  const handleAddToFavorites = async (contentId: string, title: string, e: React.MouseEvent) => {
+  // Load featured content (using new releases and trending content)
+  useEffect(() => {
+    const loadFeaturedContent = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+        
+        // Since there's no dedicated featured endpoint, we'll combine:
+        // - New movie releases
+        // - New series releases 
+        // - Top trending movies
+        // - Top trending series
+        const [newMovies, newSeries, trendingMovies, trendingSeries] = await Promise.all([
+          netflixApiService.movies.getNewReleases({ limit: 10 }),
+          netflixApiService.series.getNewReleases({ limit: 10 }),
+          netflixApiService.movies.getTrending({ limit: 15 }),
+          netflixApiService.series.getTrending({ limit: 15 })
+        ]);
+        
+        const allContent: FeaturedContent[] = [];
+        
+        // Add new releases
+        if (newMovies.data?.success && Array.isArray(newMovies.data.data)) {
+          allContent.push(...newMovies.data.data.map((movie: Movie) => ({
+            ...movie,
+            type: 'movie' as const,
+            posterUrl: movie.thumbnailUrl,
+            imdbRating: Math.random() * 3 + 7 // Mock rating for demo
+          })));
+        }
+        
+        if (newSeries.data?.success && Array.isArray(newSeries.data.data)) {
+          allContent.push(...newSeries.data.data.map((series: Series) => ({
+            ...series,
+            type: 'series' as const,
+            posterUrl: series.thumbnailUrl,
+            imdbRating: Math.random() * 3 + 7 // Mock rating for demo
+          })));
+        }
+        
+        // Add trending content
+        if (trendingMovies.data?.success && Array.isArray(trendingMovies.data.data)) {
+          allContent.push(...trendingMovies.data.data.slice(0, 10).map((movie: Movie) => ({
+            ...movie,
+            type: 'movie' as const,
+            posterUrl: movie.thumbnailUrl,
+            imdbRating: Math.random() * 2 + 8 // Higher rating for trending
+          })));
+        }
+        
+        if (trendingSeries.data?.success && Array.isArray(trendingSeries.data.data)) {
+          allContent.push(...trendingSeries.data.data.slice(0, 10).map((series: Series) => ({
+            ...series,
+            type: 'series' as const,
+            posterUrl: series.thumbnailUrl,
+            imdbRating: Math.random() * 2 + 8 // Higher rating for trending
+          })));
+        }
+        
+        // Shuffle and limit to create a "featured" selection
+        const shuffled = allContent.sort(() => Math.random() - 0.5);
+        setFeaturedContent(shuffled.slice(0, 50));
+        
+      } catch (err: any) {
+        console.error('Error loading featured content:', err);
+        setError(err.response?.data?.message || 'Failed to load featured content');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    loadFeaturedContent();
+  }, []);
+
+  const handleAddToFavorites = async (contentId: string, title: string, contentType: 'movie' | 'series', e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
+    
+    setAddingToFavorites(contentId);
     
     try {
-      await addToFavorites({ contentId }).unwrap();
+      await netflixApiService.user.addToMyList(contentId, contentType);
       toast({
-        title: "Added to favorites",
-        description: `${title} has been added to your favorites.`,
+        title: "Added to My List",
+        description: `${title} has been added to your list.`,
       });
     } catch (error: any) {
+      console.error('Error adding to favorites:', error);
       toast({
         title: "Error",
-        description: error.data?.message || "Failed to add to favorites.",
+        description: error.response?.data?.message || "Failed to add to favorites.",
         variant: "destructive",
       });
+    } finally {
+      setAddingToFavorites(null);
     }
   };
 
-  const handleAddToWatchlist = async (contentId: string, title: string, e: React.MouseEvent) => {
+  const handleAddToWatchlist = async (contentId: string, title: string, contentType: 'movie' | 'series', e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
+    
+    setAddingToWatchlist(contentId);
     
     try {
-      await addToWatchlist({ contentId }).unwrap();
+      await netflixApiService.user.addToMyList(contentId, contentType);
       toast({
-        title: "Added to watchlist",
+        title: "Added to Watchlist",
         description: `${title} has been added to your watchlist.`,
       });
     } catch (error: any) {
+      console.error('Error adding to watchlist:', error);
       toast({
         title: "Error",
-        description: error.data?.message || "Failed to add to watchlist.",
+        description: error.response?.data?.message || "Failed to add to watchlist.",
         variant: "destructive",
       });
+    } finally {
+      setAddingToWatchlist(null);
     }
   };
 
@@ -69,8 +153,6 @@ export default function FeaturedPage() {
     navigate(`/watch/${contentId}`);
   };
 
-  const featured = featuredData?.data?.featured || [];
-
   return (
     <div className="min-h-screen gradient-background">
       <Header />
@@ -78,7 +160,7 @@ export default function FeaturedPage() {
         <div className="flex items-center gap-3 mb-8">
           <Star className="h-8 w-8 text-yellow-500" />
           <h1 className="text-3xl font-bold">Featured Content</h1>
-          <span className="text-muted-foreground">({featured.length})</span>
+          <span className="text-muted-foreground">({featuredContent.length})</span>
         </div>
 
         <p className="text-muted-foreground mb-8">
@@ -95,13 +177,13 @@ export default function FeaturedPage() {
           <div className="text-center py-12">
             <p className="text-destructive mb-2">Error loading featured content</p>
             <p className="text-muted-foreground text-sm mb-4">
-              Please try again or check your connection
+              {error}
             </p>
             <Button onClick={() => window.location.reload()}>
               Try Again
             </Button>
           </div>
-        ) : featured.length === 0 ? (
+        ) : featuredContent.length === 0 ? (
           <div className="text-center py-12">
             <Star className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
             <h2 className="text-2xl font-semibold mb-2">No featured content available</h2>
@@ -111,7 +193,7 @@ export default function FeaturedPage() {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {featured.map((item: any) => (
+            {featuredContent.map((item: FeaturedContent) => (
               <Card 
                 key={item.id} 
                 className="group overflow-hidden cursor-pointer hover:shadow-lg transition-shadow relative"
@@ -120,10 +202,13 @@ export default function FeaturedPage() {
                 <CardContent className="p-0">
                   <div className="aspect-[2/3] relative">
                     <img
-                      src={item.posterUrl}
+                      src={item.posterUrl || item.thumbnailUrl}
                       alt={item.title}
                       className="w-full h-full object-cover"
                       loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.src = "https://images.unsplash.com/photo-1489599510025-4ca6e7e6c727?w=300&h=450&fit=crop";
+                      }}
                     />
                     
                     {/* Featured Badge */}
@@ -142,34 +227,43 @@ export default function FeaturedPage() {
                         >
                           <Play className="h-4 w-4" />
                         </Button>
-                        {isAuthenticated && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={(e) => handleAddToFavorites(item.id, item.title, e)}
-                              disabled={addingToFavorites}
-                            >
-                              <Heart className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={(e) => handleAddToWatchlist(item.id, item.title, e)}
-                              disabled={addingToWatchlist}
-                            >
-                              <Bookmark className="h-4 w-4" />
-                            </Button>
-                          </>
-                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => handleAddToFavorites(item.id, item.title, item.type, e)}
+                          disabled={addingToFavorites === item.id}
+                        >
+                          {addingToFavorites === item.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Heart className="h-4 w-4" />
+                          )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => handleAddToWatchlist(item.id, item.title, item.type, e)}
+                          disabled={addingToWatchlist === item.id}
+                        >
+                          {addingToWatchlist === item.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Bookmark className="h-4 w-4" />
+                          )}
+                        </Button>
                       </div>
                     </div>
 
-                    {item.imdbRating && (
-                      <div className="absolute top-2 right-2 bg-black/80 text-white px-2 py-1 rounded text-xs">
-                        ★ {item.imdbRating}
+                    <div className="absolute top-2 right-2 flex flex-col gap-1">
+                      {item.imdbRating && (
+                        <div className="bg-black/80 text-white px-2 py-1 rounded text-xs">
+                          ★ {item.imdbRating.toFixed(1)}
+                        </div>
+                      )}
+                      <div className="bg-black/80 text-white px-2 py-1 rounded text-xs">
+                        {item.ageRating || 'PG'}
                       </div>
-                    )}
+                    </div>
                   </div>
                   
                   <div className="p-3">
@@ -177,7 +271,7 @@ export default function FeaturedPage() {
                       {item.title}
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                      {item.type} • {item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A'}
+                      {item.type === 'movie' ? 'Movie' : 'Series'} • {item.year}
                     </p>
                   </div>
                 </CardContent>

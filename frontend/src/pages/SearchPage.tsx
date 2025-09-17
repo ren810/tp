@@ -12,11 +12,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
-import { useSearchContentQuery, useGetGenresQuery } from '@/store/api/netflixApi';
+import { netflixApiService, Movie, Series } from '@/lib/netflixApiService';
+import { useToast } from '@/hooks/use-toast';
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [localQuery, setLocalQuery] = useState(searchParams.get('q') || '');
   const [filters, setFilters] = useState({
     type: searchParams.get('type') || '',
@@ -27,17 +29,74 @@ export default function SearchPage() {
 
   const query = searchParams.get('q') || '';
   
-  // API queries
-  const { data: searchResults, isLoading, error } = useSearchContentQuery({
-    q: query,
-    ...filters,
-    limit: 20,
-  }, { skip: !query });
+  // State management
+  const [searchResults, setSearchResults] = useState<(Movie | Series)[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const { data: genresData } = useGetGenresQuery();
+  // Search function
+  const performSearch = async (searchQuery: string, searchFilters = filters) => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const searchParams = {
+        limit: 20,
+        ...(searchFilters.genre && { genre: searchFilters.genre }),
+        ...(searchFilters.year && { year: parseInt(searchFilters.year) }),
+        ...(searchFilters.rating && { ageRating: searchFilters.rating }),
+      };
+
+      let results: (Movie | Series)[] = [];
+
+      if (searchFilters.type === 'MOVIE' || searchFilters.type === '') {
+        try {
+          const movieResponse = await netflixApiService.movies.search(searchQuery, searchParams);
+          if (movieResponse.data?.success) {
+            results = [...results, ...movieResponse.data.data];
+          }
+        } catch (err) {
+          console.error('Movie search error:', err);
+        }
+      }
+
+      if (searchFilters.type === 'TV_SHOW' || searchFilters.type === '') {
+        try {
+          const seriesResponse = await netflixApiService.series.search(searchQuery, searchParams);
+          if (seriesResponse.data?.success) {
+            results = [...results, ...seriesResponse.data.data];
+          }
+        } catch (err) {
+          console.error('Series search error:', err);
+        }
+      }
+
+      setSearchResults(results);
+    } catch (err: any) {
+      console.error('Search error:', err);
+      setError('Failed to search content');
+      toast({
+        title: "Search Error",
+        description: "Failed to search content. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
     setLocalQuery(query);
+    if (query) {
+      performSearch(query, filters);
+    } else {
+      setSearchResults([]);
+    }
   }, [query]);
 
   const handleSearch = () => {
@@ -70,6 +129,8 @@ export default function SearchPage() {
       });
       
       setSearchParams(newParams);
+      // Trigger new search with updated filters
+      performSearch(query, newFilters);
     }
   };
 
@@ -124,21 +185,23 @@ export default function SearchPage() {
               </SelectContent>
             </Select>
 
-            {genresData?.data?.genres && (
-              <Select value={filters.genre} onValueChange={(value) => handleFilterChange('genre', value)}>
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder="Genre" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">All Genres</SelectItem>
-                  {genresData.data.genres.map((genre: any) => (
-                    <SelectItem key={genre.id} value={genre.slug}>
-                      {genre.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            <Select value={filters.genre} onValueChange={(value) => handleFilterChange('genre', value)}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Genre" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All Genres</SelectItem>
+                <SelectItem value="Action">Action</SelectItem>
+                <SelectItem value="Drama">Drama</SelectItem>
+                <SelectItem value="Comedy">Comedy</SelectItem>
+                <SelectItem value="Horror">Horror</SelectItem>
+                <SelectItem value="Sci-Fi">Sci-Fi</SelectItem>
+                <SelectItem value="Romance">Romance</SelectItem>
+                <SelectItem value="Thriller">Thriller</SelectItem>
+                <SelectItem value="Animation">Animation</SelectItem>
+                <SelectItem value="Adventure">Adventure</SelectItem>
+              </SelectContent>
+            </Select>
 
             <Select value={filters.year} onValueChange={(value) => handleFilterChange('year', value)}>
               <SelectTrigger className="w-[120px]">
@@ -190,39 +253,48 @@ export default function SearchPage() {
                   Please try again or check your connection
                 </p>
               </div>
-            ) : searchResults?.data?.content?.length ? (
+            ) : searchResults?.length ? (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                {searchResults.data.content.map((item: any) => (
-                  <Card 
-                    key={item.id} 
-                    className="overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
-                    onClick={() => handleContentClick(item.id)}
-                  >
-                    <CardContent className="p-0">
-                      <div className="aspect-[2/3] relative">
-                        <img
-                          src={item.posterUrl}
-                          alt={item.title}
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                        {item.imdbRating && (
+                {searchResults.map((item: Movie | Series) => {
+                  const isMovie = 'videoUrl' in item;
+                  return (
+                    <Card 
+                      key={item.id} 
+                      className="overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
+                      onClick={() => handleContentClick(item.id)}
+                    >
+                      <CardContent className="p-0">
+                        <div className="aspect-[2/3] relative">
+                          <img
+                            src={item.thumbnailUrl}
+                            alt={item.title}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.src = "https://images.unsplash.com/photo-1489599510025-4ca6e7e6c727?w=300&h=450&fit=crop";
+                            }}
+                          />
                           <div className="absolute top-2 right-2 bg-black/80 text-white px-2 py-1 rounded text-xs">
-                            ★ {item.imdbRating}
+                            {item.ageRating}
                           </div>
-                        )}
-                      </div>
-                      <div className="p-3">
-                        <h3 className="font-medium truncate" title={item.title}>
-                          {item.title}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          {item.type} • {item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A'}
-                        </p>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                        </div>
+                        <div className="p-3">
+                          <h3 className="font-medium truncate" title={item.title}>
+                            {item.title}
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
+                            {isMovie ? 'Movie' : 'Series'} • {item.year}
+                          </p>
+                          {isMovie && (
+                            <p className="text-xs text-muted-foreground">
+                              {(item as Movie).duration} min • {(item as Movie).views} views
+                            </p>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             ) : (
               <div className="text-center py-12">

@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import Cookies from 'js-cookie';
-import type { User } from '@/lib/api';
+import type { User } from '@/lib/netflixApiService';
 
 interface AuthState {
   user: User | null;

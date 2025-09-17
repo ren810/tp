@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import type { Content } from '@/lib/api';
+import type { Content } from '@/lib/netflixApiService';
 
 interface ContentState {
   // Featured content

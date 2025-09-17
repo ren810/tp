@@ -1,592 +1,290 @@
-# Netflix-like Streaming Platform Backend
+# Netflix Clone Backend API
 
-A comprehensive, production-ready backend for a Netflix-like streaming platform built with Node.js, TypeScript, Express, Prisma, PostgreSQL, and Redis.
-
-## 🎯 Project Overview
-
-This is a complete backend implementation for a modern streaming platform that includes all the features you'd expect from a service like Netflix:
-
-- **User Management & Authentication** with JWT and role-based access control
-- **Content Management System** for movies, TV shows, documentaries with metadata
-- **Streaming Services** with progress tracking and resume functionality  
-- **AI-Powered Recommendation System** using collaborative and content-based filtering
-- **Social Features** including reviews, ratings, user lists, and follow system
-- **Admin Panel** with comprehensive platform management tools
-- **Advanced Security** with rate limiting, caching, and analytics
-- **Scalable Architecture** designed for high-traffic production environments
-
-## 🏗️ Architecture Overview
-
-### Technology Stack
-
-- **Runtime**: Node.js with TypeScript
-- **Framework**: Express.js with comprehensive middleware
-- **Database**: PostgreSQL with Prisma ORM
-- **Cache**: Redis for session management and performance
-- **File Storage**: Cloudinary for media uploads
-- **Authentication**: JWT with refresh tokens
-- **Security**: Rate limiting, input validation, file scanning
-- **Analytics**: Real-time tracking with batch processing
-
-### Project Structure
-
-```
-netflix-backend/
-├── src/
-│   ├── config/          # Database, Redis, Cloudinary configurations
-│   ├── controllers/     # HTTP request handlers
-│   ├── services/        # Business logic layer
-│   ├── routes/          # API route definitions
-│   ├── middleware/      # Custom middleware (auth, rate limiting, etc.)
-│   ├── utils/           # Helper functions and utilities
-│   ├── types/           # TypeScript type definitions
-│   └── app.ts           # Express app configuration
-├── prisma/              # Database schema and migrations
-├── uploads/             # Local file storage (development)
-├── package.json         # Dependencies and scripts
-└── README.md            # This file
-```
+A complete Netflix-like streaming platform backend built with Node.js, Express, Prisma, and Cloudinary.
 
 ## 🚀 Features
 
-### 1. Authentication & User Management
+- **Authentication & Authorization**: JWT-based auth with role-based access control
+- **User Profiles**: Multiple profiles per account with kids profile filtering
+- **Content Management**: Movies and TV series with seasons and episodes
+- **Streaming**: Video streaming via Cloudinary CDN
+- **User Features**: My List, Watch History, Continue Watching, Likes/Dislikes
+- **Admin Panel**: Complete CRUD operations for content management
+- **Media Storage**: All videos and images stored on Cloudinary
+- **Search & Discovery**: Advanced search with filtering and recommendations
 
-#### JWT-Based Authentication
-- **Secure JWT tokens** with refresh token rotation
-- **Role-based access control** (User, Admin, Content Manager)
-- **Device tracking** and session management
-- **Password security** with bcrypt hashing and validation
-- **Email verification** and password reset functionality
+## 🛠 Tech Stack
 
-#### User Profiles & Preferences
-- **Personal profiles** with avatars and preferences
-- **Content filtering** by age ratings and languages
-- **Viewing preferences** and accessibility settings
-- **Multiple device support** with session management
-- **Privacy controls** and data management
+- **Runtime**: Node.js
+- **Framework**: Express.js
+- **Database**: SQLite (development) / PostgreSQL (production)
+- **ORM**: Prisma
+- **Authentication**: JWT
+- **Media Storage**: Cloudinary
+- **Email**: Nodemailer
+- **Security**: Helmet, CORS, Rate Limiting
+- **File Upload**: Multer with Cloudinary integration
 
-**Key Files:**
-- `src/services/auth.service.ts` - Authentication business logic
-- `src/controllers/auth.controller.ts` - Auth HTTP handlers
-- `src/routes/auth.routes.ts` - Authentication endpoints
-- `src/middleware/auth.middleware.ts` - JWT verification and role checks
+## 📋 Prerequisites
 
-### 2. Content Management System
+- Node.js (v18 or higher)
+- npm or yarn
+- Cloudinary account for media storage
+- Gmail account for email notifications (or other SMTP)
 
-#### Comprehensive Content Database
-- **Multiple content types**: Movies, TV Shows, Documentaries, Series
-- **Rich metadata**: Cast, crew, genres, ratings, descriptions
-- **Multi-language support** with subtitles and audio tracks
-- **Content versioning** and approval workflows
-- **Search and filtering** with Elasticsearch-ready queries
+## 🔧 Installation & Setup
 
-#### Content Discovery
-- **Advanced search** with filters and sorting
-- **Genre-based browsing** with dynamic categories
-- **Content recommendations** integrated with AI engine
-- **Recently added** and trending content sections
-- **Watchlist and favorites** management
+1. **Clone and install dependencies**
+   ```bash
+   cd netflix-backend
+   npm install
+   ```
 
-**Key Files:**
-- `src/services/content.service.ts` - Content management logic
-- `src/controllers/content.controller.ts` - Content HTTP handlers
-- `src/routes/content.routes.ts` - Content API endpoints
-- `prisma/schema.prisma` - Database schema definitions
+2. **Environment Configuration**
+   Copy `.env.example` to `.env` and fill in your credentials:
+   ```bash
+   cp .env.example .env
+   ```
 
-### 3. Streaming & Progress Tracking
+   Update the following variables in `.env`:
+   - `CLOUDINARY_CLOUD_NAME`: Your Cloudinary cloud name
+   - `CLOUDINARY_API_KEY`: Your Cloudinary API key  
+   - `CLOUDINARY_API_SECRET`: Your Cloudinary API secret
+   - `EMAIL_USER`: Your Gmail address
+   - `EMAIL_PASS`: Your Gmail app password
+   - `JWT_SECRET`: A secure random string
 
-#### Video Streaming Services
-- **Secure streaming URLs** with token-based access
-- **Multi-quality streaming** with adaptive bitrate support
-- **Progress tracking** with automatic resume functionality
-- **Watch history** and viewing analytics
-- **Concurrent stream limits** based on subscription tiers
+3. **Database Setup**
+   ```bash
+   # Generate Prisma client
+   npm run db:generate
+   
+   # Run database migrations
+   npm run db:migrate
+   
+   # Seed the database with sample data
+   npm run db:seed
+   ```
 
-#### Advanced Playback Features
-- **Resume watching** from last position
-- **Skip intro/credits** functionality
-- **Subtitle and audio track** selection
-- **Playback speed control** and quality settings
-- **Offline viewing** preparation (metadata)
+4. **Start the server**
+   ```bash
+   # Development mode
+   npm run dev
+   
+   # Production mode
+   npm start
+   ```
 
-**Key Files:**
-- `src/services/streaming.service.ts` - Streaming business logic
-- `src/controllers/streaming.controller.ts` - Streaming HTTP handlers
-- `src/routes/streaming.routes.ts` - Streaming API endpoints
-
-### 4. AI-Powered Recommendation System
-
-#### Machine Learning Algorithms
-- **Content-Based Filtering**: Recommends similar content based on user preferences
-- **Collaborative Filtering**: "Users who liked X also liked Y" approach
-- **Hybrid Approach**: Combines multiple recommendation strategies
-- **Trending Boost**: Incorporates popular content into recommendations
-- **Diversity Algorithm**: Prevents filter bubbles and ensures content variety
-
-#### Personalization Features
-- **Learning from behavior**: Tracks user interactions and preferences
-- **Real-time updates**: Recommendations improve as users interact
-- **Feedback system**: Users can like/dislike recommendations
-- **Genre preferences**: Considers user's genre preferences
-- **Viewing history analysis**: Analyzes completion rates and engagement
-
-**Key Files:**
-- `src/services/recommendation.service.ts` - AI recommendation algorithms
-- `src/controllers/recommendation.controller.ts` - Recommendation HTTP handlers
-- `src/routes/recommendation.routes.ts` - Recommendation API endpoints
-
-### 5. Social Features
-
-#### Community Engagement
-- **Follow System**: Users can follow each other for content discovery
-- **Reviews & Ratings**: Detailed reviews with 5-star rating system
-- **User Lists**: Create and share custom content lists
-- **Comments**: Comment on reviews and content
-- **Activity Feed**: Social timeline of friend activities
-
-#### Social Discovery
-- **Friend recommendations**: Discover content through social connections
-- **Popular among friends**: See what friends are watching
-- **Social proof**: Reviews and ratings from followed users
-- **List sharing**: Share and follow interesting content lists
-- **Community discussions**: Engage with other users about content
-
-**Key Files:**
-- `src/services/social.service.ts` - Social features business logic
-- `src/controllers/social.controller.ts` - Social HTTP handlers
-- `src/routes/social.routes.ts` - Social API endpoints
-
-### 6. Admin Panel & Management
-
-#### Platform Administration
-- **User Management**: View, moderate, and manage all users
-- **Content Moderation**: Approve/reject content submissions
-- **Analytics Dashboard**: Comprehensive platform metrics
-- **System Monitoring**: Health checks and performance monitoring
-- **Bulk Operations**: Efficient mass operations on users and content
-
-#### Business Intelligence
-- **Real-time Analytics**: User engagement and content performance
-- **Revenue Tracking**: Subscription and billing analytics
-- **Content Performance**: View counts, ratings, and engagement metrics
-- **User Behavior**: Activity patterns and usage statistics
-- **System Health**: Performance metrics and error tracking
-
-**Key Files:**
-- `src/services/admin.service.ts` - Admin business logic
-- `src/controllers/admin.controller.ts` - Admin HTTP handlers
-- `src/routes/admin.routes.ts` - Admin API endpoints
-
-### 7. Security & Middleware
-
-#### Comprehensive Security
-- **Rate Limiting**: Distributed rate limiting with Redis
-- **Input Validation**: Comprehensive validation and sanitization
-- **File Upload Security**: Virus scanning and validation
-- **Authentication**: JWT with refresh token rotation
-- **Authorization**: Role-based access control throughout
-
-#### Performance Optimization
-- **Caching**: Multi-layer caching with Redis
-- **Analytics**: Real-time metrics and batch processing
-- **File Handling**: Secure upload with cloud storage integration
-- **Database Optimization**: Efficient queries with Prisma
-
-**Key Files:**
-- `src/middleware/rateLimit.middleware.ts` - Rate limiting implementation
-- `src/middleware/upload.middleware.ts` - File upload handling
-- `src/middleware/cache.middleware.ts` - Response caching
-- `src/middleware/analytics.middleware.ts` - Analytics tracking
+The API will be available at `http://localhost:5000`
 
 ## 📊 Database Schema
 
 ### Core Models
-
-#### Users & Authentication
-- **User**: Basic user information and authentication
-- **UserProfile**: Extended user information and preferences
-- **UserDevice**: Device tracking for security
-- **UserSession**: Session management and tracking
-
-#### Content Management
-- **Content**: Movies, TV shows, documentaries
+- **User**: Authentication and account management
+- **Profile**: Multiple profiles per user account
+- **Movie**: Individual movies with metadata
+- **Series**: TV series with seasons and episodes
+- **Season**: Groups episodes within a series
+- **Episode**: Individual episodes with video content
 - **Genre**: Content categorization
-- **Person**: Actors, directors, producers
-- **Cast**: Relationships between content and people
-- **ContentRating**: Age ratings and content advisory
+- **WatchHistory**: User viewing progress tracking
+- **MyList**: User's personal content list
+- **Like**: User ratings for content
 
-#### Streaming & Progress
-- **WatchHistory**: User viewing history and progress
-- **StreamingSession**: Active streaming sessions
-- **Subscription**: User subscription information
-- **SubscriptionPlan**: Available subscription tiers
+## 🔐 API Endpoints
 
-#### Social Features
-- **Review**: User reviews and ratings
-- **Comment**: Comments on reviews and content
-- **Follow**: User follow relationships
-- **UserList**: Custom user-created lists
-- **ListItem**: Items in user lists
-- **Activity**: Social activity feed
+### Authentication
+- `POST /api/auth/register` - Register new user
+- `POST /api/auth/login` - User login
+- `POST /api/auth/logout` - User logout
+- `POST /api/auth/forgot-password` - Request password reset
+- `POST /api/auth/reset-password` - Reset password with token
+- `GET /api/auth/me` - Get current user info
+- `POST /api/auth/refresh-token` - Refresh access token
 
-#### System Management
-- **AdminAuditLog**: Audit trail of admin actions
-- **AnalyticsEvent**: User behavior and system metrics
-- **RecommendationFeedback**: Learning from user feedback
+### Content (Public)
+- `GET /api/movies` - Get movies with pagination/filters
+- `GET /api/movies/:id` - Get single movie details
+- `GET /api/movies/trending` - Get trending movies
+- `GET /api/movies/genre/:genre` - Movies by genre
+- `GET /api/movies/search?q=term` - Search movies
+- `GET /api/series` - Get all series
+- `GET /api/series/:id` - Get series with seasons
+- `GET /api/series/:id/season/:seasonId` - Get season with episodes
+- `GET /api/content/new` - New releases
 
-## 🔧 API Endpoints
+### User Features (Protected)
+- `GET /api/user/mylist` - Get user's My List
+- `POST /api/user/mylist/add` - Add to My List
+- `DELETE /api/user/mylist/:contentId` - Remove from My List
+- `GET /api/user/continue-watching` - Continue watching list
+- `POST /api/user/watch-progress` - Update viewing progress
+- `GET /api/user/history` - Full watch history
+- `POST /api/user/like/:contentId` - Like/dislike content
+- `GET /api/user/recommendations` - Personalized recommendations
 
-### Authentication Endpoints
-```http
-POST /api/auth/register          # User registration
-POST /api/auth/login             # User login
-POST /api/auth/refresh           # Refresh JWT token
-POST /api/auth/logout            # User logout
-POST /api/auth/forgot-password   # Password reset request
-POST /api/auth/reset-password    # Password reset confirmation
-GET  /api/auth/verify-email      # Email verification
+### Profile Management (Protected)
+- `GET /api/profiles` - Get user's profiles
+- `POST /api/profiles` - Create new profile
+- `PUT /api/profiles/:id` - Update profile
+- `DELETE /api/profiles/:id` - Delete profile
+- `POST /api/profiles/switch/:id` - Switch active profile
+
+### Admin Panel (Admin Only)
+- `GET /api/admin/stats` - Platform statistics
+- `GET /api/admin/users` - Get all users
+- `DELETE /api/admin/users/:id` - Delete user
+- `POST /api/admin/movies` - Add new movie (with file upload)
+- `PUT /api/admin/movies/:id` - Update movie
+- `DELETE /api/admin/movies/:id` - Delete movie
+- `POST /api/admin/series` - Create series
+- `POST /api/admin/series/:id/season` - Add season
+- `POST /api/admin/season/:id/episode` - Add episode
+
+## 📁 Project Structure
+
+```
+netflix-backend/
+├── prisma/
+│   ├── schema.prisma      # Database schema
+│   └── seed.js           # Database seeding script
+├── src/
+│   ├── config/
+│   │   ├── database.js   # Prisma client configuration
+│   │   └── cloudinary.js # Cloudinary setup & multer config
+│   ├── controllers/
+│   │   ├── authController.js     # Authentication logic
+│   │   ├── profileController.js  # Profile management
+│   │   ├── movieController.js    # Movie operations
+│   │   ├── seriesController.js   # Series operations
+│   │   ├── userController.js     # User features (My List, etc.)
+│   │   └── adminController.js    # Admin operations
+│   ├── middleware/
+│   │   ├── auth.js              # JWT authentication
+│   │   ├── admin.js             # Admin authorization
+│   │   └── errorHandler.js      # Global error handling
+│   ├── routes/
+│   │   └── authRoutes.js        # Authentication routes
+│   ├── utils/
+│   │   ├── jwt.js               # JWT utilities
+│   │   ├── email.js             # Email sending
+│   │   └── helpers.js           # Common helper functions
+│   └── app.js                   # Express app configuration
+├── .env                         # Environment variables
+├── server.js                    # Server entry point
+└── package.json
 ```
 
-### User Management Endpoints
-```http
-GET    /api/users/profile        # Get user profile
-PUT    /api/users/profile        # Update user profile
-GET    /api/users/preferences    # Get user preferences
-PUT    /api/users/preferences    # Update user preferences
-GET    /api/users/devices        # Get user devices
-DELETE /api/users/devices/:id    # Remove device
-PUT    /api/users/password       # Change password
-```
+## 🗃️ Sample Data
 
-### Content Endpoints
-```http
-GET    /api/content              # Get content list with filters
-GET    /api/content/:id          # Get specific content details
-GET    /api/content/search       # Search content
-GET    /api/content/genres       # Get available genres
-GET    /api/content/trending     # Get trending content
-GET    /api/content/:id/similar  # Get similar content
-POST   /api/content              # Create new content (Admin/CM)
-PUT    /api/content/:id          # Update content (Admin/CM)
-DELETE /api/content/:id          # Delete content (Admin)
-```
+The seed script creates:
+- **Admin User**: `admin@netflix.com` / `admin123`
+- **Test Users**: `user1@test.com` / `user1123` (and user2, user3)
+- **5 Sample Movies**: Action, Drama, Horror, Kids, Sci-Fi content
+- **3 Sample Series**: With multiple seasons and episodes each
+- **10 Genres**: Action, Comedy, Drama, Horror, etc.
+- **Sample User Data**: My List entries, watch history, likes
 
-### Streaming Endpoints
-```http
-POST   /api/streaming/start      # Start streaming session
-PUT    /api/streaming/progress   # Update watch progress
-POST   /api/streaming/end        # End streaming session
-GET    /api/streaming/sessions   # Get active sessions
-GET    /api/streaming/history    # Get watch history
-DELETE /api/streaming/session/:id # Force end session
-```
+## 🔒 Security Features
 
-### Recommendation Endpoints
-```http
-GET    /api/recommendations      # Get personalized recommendations
-POST   /api/recommendations/feedback # Record recommendation feedback
-GET    /api/recommendations/trending # Get trending recommendations
-GET    /api/recommendations/similar/:contentId # Get similar content
-GET    /api/recommendations/genres/:genre # Get genre recommendations
-```
+- **Helmet.js**: Security headers
+- **CORS**: Configurable cross-origin requests
+- **Rate Limiting**: API request throttling
+- **JWT**: Secure token-based authentication
+- **Password Hashing**: bcrypt with salt rounds
+- **Input Validation**: Request data sanitization
+- **Error Handling**: Secure error responses
 
-### Social Endpoints
-```http
-POST   /api/social/follow/:userId     # Follow a user
-DELETE /api/social/unfollow/:userId   # Unfollow a user
-GET    /api/social/followers/:userId  # Get user followers
-GET    /api/social/following/:userId  # Get users being followed
-POST   /api/social/reviews            # Create content review
-GET    /api/social/reviews/:contentId # Get content reviews
-POST   /api/social/comments           # Add comment
-POST   /api/social/lists              # Create user list
-POST   /api/social/lists/:id/items    # Add item to list
-GET    /api/social/activity           # Get activity feed
-```
+## 📤 File Upload
 
-### Admin Endpoints
-```http
-GET    /api/admin/users                    # Get all users
-POST   /api/admin/users/:id/moderate       # Moderate user
-GET    /api/admin/content                  # Content dashboard
-POST   /api/admin/content/:id/moderate     # Moderate content
-GET    /api/admin/analytics                # Platform analytics
-GET    /api/admin/system/health            # System health
-POST   /api/admin/users/bulk               # Bulk user operations
-GET    /api/admin/users/:id/export         # Export user data
-GET    /api/admin/audit-logs               # Admin audit logs
-```
+The API supports file uploads for:
+- **Movie Videos**: Up to 2GB MP4/MOV/AVI/MKV
+- **Thumbnails**: Auto-resized to 500x750px
+- **Banners**: Auto-resized to 1920x1080px
+- **Profile Avatars**: Standard image formats
 
-## 🛡️ Security Features
+All files are stored on Cloudinary with automatic optimization.
 
-### Authentication & Authorization
-- **JWT Tokens**: Secure token-based authentication
-- **Refresh Tokens**: Automatic token rotation for security
-- **Role-Based Access**: Different permissions for different user types
-- **Session Management**: Secure session handling with device tracking
-- **Password Security**: Bcrypt hashing with complexity requirements
+## 🎯 Key Features Implemented
 
-### Rate Limiting
-- **Distributed Limiting**: Redis-based rate limiting across servers
-- **Role-Based Limits**: Different limits for different user roles
-- **Endpoint-Specific**: Custom limits for different API endpoints
-- **IP & User Limiting**: Protection against both anonymous and authenticated abuse
+### Content Filtering
+- **Kids Profiles**: Automatically filter content by age rating (G, PG only)
+- **Age Ratings**: G, PG, PG-13, R, NC-17 classification system
 
-### Input Security
-- **Validation**: Comprehensive input validation and type checking
-- **Sanitization**: XSS and injection attack prevention
-- **File Upload Security**: Virus scanning and file type validation
-- **Path Traversal Protection**: Secure file handling
+### Viewing Experience
+- **Progress Tracking**: Save viewing position every few seconds
+- **Continue Watching**: Resume from last position
+- **Auto-completion**: Mark as complete at 90% progress
+- **View Counting**: Track popularity metrics
 
-### Data Protection
-- **Encryption**: Sensitive data encryption at rest and in transit
-- **GDPR Compliance**: User data export and deletion capabilities
-- **Audit Logging**: Complete audit trail of all system actions
-- **Privacy Controls**: User privacy settings and data management
+### Personalization
+- **My List**: Personal content curation
+- **Recommendations**: Based on viewing history and likes
+- **Multiple Profiles**: Up to 4 profiles per account
+- **Search History**: Contextual search results
 
-## 📈 Performance Features
+### Admin Capabilities
+- **Content Management**: Full CRUD for movies/series/episodes
+- **User Management**: View and manage user accounts
+- **Analytics**: Platform usage statistics
+- **Media Upload**: Direct file upload to Cloudinary
 
-### Caching Strategy
-- **Multi-Layer Caching**: Response caching, data caching, and query caching
-- **Redis Integration**: Distributed caching across server instances
-- **User-Specific Caching**: Personalized cache keys for better performance
-- **Tag-Based Invalidation**: Efficient cache invalidation strategies
+## 🚀 Production Deployment
 
-### Database Optimization
-- **Prisma ORM**: Type-safe database queries with optimization
-- **Connection Pooling**: Efficient database connection management
-- **Query Optimization**: Indexed queries and efficient data retrieval
-- **Migration System**: Safe database schema evolution
-
-### Analytics & Monitoring
-- **Real-Time Analytics**: Live metrics and performance monitoring
-- **Batch Processing**: Efficient analytics data processing
-- **Performance Tracking**: Response times and resource usage monitoring
-- **Error Tracking**: Comprehensive error logging and alerting
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Node.js (v16 or higher)
-- PostgreSQL (v13 or higher)
-- Redis (v6 or higher)
-- npm or yarn package manager
-
-### Environment Variables
-Create a `.env` file in the root directory:
-
-```env
-# Database
-DATABASE_URL="postgresql://username:password@localhost:5432/netflix_db"
-
-# Redis
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=your_redis_password
-
-# JWT
-JWT_SECRET=your-super-secret-jwt-key
-JWT_REFRESH_SECRET=your-refresh-secret-key
-JWT_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-
-# Cloudinary (for file uploads)
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-
-# Email (for notifications)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASSWORD=your_email_password
-
-# Server
-PORT=3000
-NODE_ENV=development
-
-# Security
-BCRYPT_ROUNDS=12
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX_REQUESTS=100
-
-# Analytics
-ANALYTICS_BATCH_SIZE=100
-ANALYTICS_BATCH_TIMEOUT=30000
-```
-
-### Installation & Setup
-
-1. **Clone and Install Dependencies**
-```bash
-cd netflix-backend
-npm install
-```
-
-2. **Database Setup**
-```bash
-# Generate Prisma client
-npx prisma generate
-
-# Run database migrations
-npx prisma migrate deploy
-
-# Seed database (optional)
-npx prisma db seed
-```
-
-3. **Start Development Server**
-```bash
-# Development mode with hot reload
-npm run dev
-
-# Production mode
-npm run build
-npm start
-```
-
-4. **Verify Installation**
-```bash
-# Check server health
-curl http://localhost:3000/api/health
-
-# Check database connection
-curl http://localhost:3000/api/health/db
-
-# Check Redis connection
-curl http://localhost:3000/api/health/redis
-```
-
-## 📋 Available Scripts
-
-```bash
-npm run dev         # Start development server with hot reload
-npm run build       # Build production bundle
-npm start           # Start production server
-npm run test        # Run test suite
-npm run lint        # Run ESLint
-npm run format      # Format code with Prettier
-npm run db:migrate  # Run database migrations
-npm run db:seed     # Seed database with sample data
-npm run db:reset    # Reset database (development only)
-npm run logs        # View application logs
-```
+1. **Environment**: Set `NODE_ENV=production`
+2. **Database**: Switch to PostgreSQL in production
+3. **Cloudinary**: Configure production upload presets
+4. **SSL**: Enable HTTPS for secure file uploads
+5. **Process Manager**: Use PM2 or similar for process management
 
 ## 🧪 Testing
 
-### Test Categories
-- **Unit Tests**: Individual function and service testing
-- **Integration Tests**: API endpoint and database testing
-- **Security Tests**: Authentication and authorization testing
-- **Performance Tests**: Load testing and optimization validation
-
-### Running Tests
 ```bash
-# Run all tests
-npm test
+# Check API health
+curl http://localhost:5000/health
 
-# Run specific test suites
-npm run test:unit
-npm run test:integration
-npm run test:security
-npm run test:performance
-
-# Run tests with coverage
-npm run test:coverage
+# Test authentication
+curl -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@netflix.com","password":"admin123"}'
 ```
 
-## 🔍 Monitoring & Logging
+## 📝 API Response Format
 
-### Application Monitoring
-- **Health Checks**: Database, Redis, and service health monitoring
-- **Performance Metrics**: Response times, throughput, and error rates
-- **Resource Monitoring**: Memory usage, CPU utilization, and disk space
-- **Alert System**: Automated alerts for critical issues
+All API responses follow this structure:
+```json
+{
+  "success": true,
+  "message": "Operation successful",
+  "data": { ... },
+  "meta": { 
+    "pagination": { ... }
+  }
+}
+```
 
-### Logging Strategy
-- **Structured Logging**: JSON-formatted logs with consistent structure
-- **Log Levels**: Debug, Info, Warn, Error with appropriate filtering
-- **Request Tracing**: Complete request lifecycle tracking
-- **Error Tracking**: Comprehensive error logging with stack traces
-
-## 🚀 Deployment
-
-### Production Considerations
-- **Environment Configuration**: Secure environment variable management
-- **Database Scaling**: Connection pooling and read replicas
-- **Caching Strategy**: Redis clustering for high availability
-- **File Storage**: Cloudinary configuration for media uploads
-- **Load Balancing**: Multiple server instances with load balancing
-- **Security**: HTTPS, security headers, and firewall configuration
-
-### Docker Support
-```bash
-# Build Docker image
-docker build -t netflix-backend .
-
-# Run with Docker Compose
-docker-compose up -d
-
-# Scale services
-docker-compose up -d --scale api=3
+Error responses:
+```json
+{
+  "success": false,
+  "message": "Error description",
+  "statusCode": 400,
+  "data": null
+}
 ```
 
 ## 🤝 Contributing
 
-### Development Guidelines
-1. Follow TypeScript best practices and maintain type safety
-2. Write comprehensive tests for new features
-3. Use consistent code formatting with Prettier
-4. Follow semantic commit message conventions
-5. Update documentation for any API changes
-
-### Code Quality Standards
-- **TypeScript**: Strict type checking enabled
-- **ESLint**: Configured with recommended rules
-- **Prettier**: Consistent code formatting
-- **Husky**: Pre-commit hooks for quality checks
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature/amazing-feature`
+3. Commit changes: `git commit -m 'Add amazing feature'`
+4. Push to branch: `git push origin feature/amazing-feature`
+5. Submit a pull request
 
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🙋‍♂️ Support
-
-For questions, issues, or contributions:
-- Open an issue on GitHub
-- Check the documentation
-- Review the API endpoints
-- Examine the test cases for usage examples
-
 ---
 
-## 🎉 Features Highlights
-
-### ✅ Production Ready
-- Enterprise-grade security and performance
-- Comprehensive error handling and logging
-- Scalable architecture with caching and optimization
-- Complete test coverage and documentation
-
-### ✅ Netflix-like Features
-- AI-powered personalized recommendations
-- Social features and community engagement
-- Advanced search and content discovery
-- Streaming with progress tracking
-- Admin panel with comprehensive management tools
-
-### ✅ Modern Technology Stack
-- TypeScript for type safety and developer experience
-- Express.js with comprehensive middleware
-- PostgreSQL with Prisma ORM for robust data management
-- Redis for caching and session management
-- Cloudinary for media uploads and optimization
-
-### ✅ Developer Experience
-- Hot reload development environment
-- Comprehensive API documentation
-- Type-safe database queries
-- Automated testing and quality checks
-- Docker support for easy deployment
-
-This backend provides a solid foundation for building a modern streaming platform with all the features users expect from services like Netflix, while maintaining the flexibility to customize and extend functionality as needed.
+**🎬 Happy Streaming!**

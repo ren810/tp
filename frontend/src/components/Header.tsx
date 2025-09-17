@@ -12,9 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNavigate } from "react-router-dom";
-import { useAppSelector, useAppDispatch } from "@/store/hooks";
-import { clearCredentials } from "@/store/slices/authSlice";
-import { useLogoutMutation } from "@/store/api/netflixApi";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface HeaderProps {
   searchValue?: string;
@@ -25,19 +23,10 @@ interface HeaderProps {
 export function Header({ searchValue = "", onSearchChange, showSearch = false }: HeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
-  const [logout] = useLogoutMutation();
+  const { isAuthenticated, user, logout } = useAuth();
 
-  const handleLogout = async () => {
-    try {
-      await logout().unwrap();
-    } catch (error) {
-      console.error('Logout error:', error);
-    } finally {
-      dispatch(clearCredentials());
-      navigate('/', { replace: true });
-    }
+  const handleLogout = () => {
+    logout();
   };
 
   return (
@@ -128,9 +117,9 @@ export function Header({ searchValue = "", onSearchChange, showSearch = false }:
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src={user?.profile?.avatar} alt={user?.firstName} />
+                    <AvatarImage src={user?.avatar} alt={user?.name || user?.firstName} />
                     <AvatarFallback>
-                      {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
+                      {(user?.name || user?.firstName)?.charAt(0)}{user?.lastName?.charAt(0)}
                     </AvatarFallback>
                   </Avatar>
                 </Button>
@@ -139,7 +128,7 @@ export function Header({ searchValue = "", onSearchChange, showSearch = false }:
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
                     <p className="text-sm font-medium leading-none">
-                      {user?.firstName} {user?.lastName}
+                      {user?.name || `${user?.firstName} ${user?.lastName}`}
                     </p>
                     <p className="text-xs leading-none text-muted-foreground">
                       {user?.email}

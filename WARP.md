@@ -4,230 +4,235 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 
 ## Project Overview
 
-This is a full-stack Netflix clone application with two main components:
-- **Backend**: Node.js/TypeScript Netflix-like streaming platform API with Express.js, Prisma ORM, and SQLite database
-- **Frontend**: React/TypeScript application using Vite, shadcn/ui components, TailwindCSS, and Redux Toolkit
+This is a complete Netflix clone with both frontend and backend components. The frontend is a React TypeScript application built with Vite, shadcn/ui, and Tailwind CSS. The backend is a Node.js Express API with Prisma ORM and Cloudinary integration for media storage.
 
-## Architecture Overview
+### Architecture
 
-### Backend Architecture (`netflix-backend/`)
-The backend follows a layered architecture with clear separation of concerns:
-
-- **Database Layer**: Prisma ORM with SQLite (development) - comprehensive schema with 20+ models for users, content, streaming, social features, and analytics
-- **Service Layer**: Business logic organized by domain (auth, content, streaming, recommendations, social)
-- **Controller Layer**: HTTP request/response handling with standardized JSON responses
-- **Middleware Layer**: Authentication, rate limiting, security, validation, and error handling
-- **API Routes**: RESTful endpoints organized by feature domain
-
-Key backend features:
-- JWT authentication with refresh tokens
-- Role-based access control (USER, ADMIN, MODERATOR, CONTENT_MANAGER)
-- Content management system with movies, TV shows, seasons, and episodes
-- Watch progress tracking and resume functionality
-- AI-powered recommendation system
-- Social features (reviews, ratings, follows, user lists)
-- Admin panel with comprehensive platform management
-
-### Frontend Architecture (`frontend/`)
-The frontend uses modern React patterns with:
-
-- **Component Architecture**: shadcn/ui components with custom styling
-- **State Management**: Redux Toolkit for global state, React Query for server state
-- **Routing**: React Router with protected routes
-- **Styling**: TailwindCSS with custom design system and Netflix-like dark theme
-- **Build Tool**: Vite for fast development and optimized builds
+- **Frontend** (`frontend/`): React + TypeScript + Vite + shadcn/ui + Tailwind CSS
+- **Backend** (`netflix-backend/`): Node.js + Express + Prisma + SQLite/PostgreSQL + Cloudinary
+- **Authentication**: JWT-based with multiple user profiles
+- **Media Storage**: All videos/images stored on Cloudinary CDN
+- **Database**: Relational database with comprehensive content management
 
 ## Development Commands
 
-### Starting the Full Application
-```powershell
-# Start both backend and frontend servers
-.\start-dev.ps1
-```
-This PowerShell script starts:
-- Backend server on http://localhost:3000
-- Frontend server on http://localhost:5173
-
-### Backend Development (`netflix-backend/`)
+### Frontend Development
 ```bash
+# Navigate to frontend
+cd frontend
+
 # Install dependencies
 npm install
 
-# Development server with hot reload
+# Start development server
 npm run dev
 
-# Production build and start
+# Build for production
 npm run build
+
+# Lint code
+npm run lint
+
+# Preview production build
+npm run preview
+```
+
+### Backend Development
+```bash
+# Navigate to backend
+cd netflix-backend
+
+# Install dependencies
+npm install
+
+# Start development server (with auto-reload)
+npm run dev
+
+# Start production server
 npm start
 
 # Database operations
 npm run db:generate    # Generate Prisma client
-npm run db:push       # Push schema changes to database
-npm run db:migrate    # Run database migrations
-npm run db:seed       # Seed database with sample data
-npm run db:studio     # Open Prisma Studio (database GUI)
-
-# Testing
-npm test              # Run Jest test suite
-npm run test:watch    # Run tests in watch mode
-npm run test:coverage # Run tests with coverage report
-
-# Code quality
-npm run lint          # Run ESLint
-npm run lint:fix      # Fix ESLint issues automatically
-npm run format        # Format code with Prettier
-
-# Simple server start (alternative)
-node scripts/start-simple-server.js
+npm run db:migrate     # Run database migrations  
+npm run db:seed        # Seed with sample data
+npm run db:reset       # Reset database
+npm run db:studio      # Open Prisma Studio
 ```
 
-### Frontend Development (`frontend/`)
+### Testing Single Components
 ```bash
-# Install dependencies
-npm install
+# Test backend API endpoints
+curl http://localhost:5000/health
+curl http://localhost:5000/api/auth/me
 
-# Development server
-npm run dev           # Start Vite dev server on port 8080
-
-# Production build
-npm run build         # Build for production
-npm run build:dev     # Build in development mode
-
-# Code quality
-npm run lint          # Run ESLint
-npm run preview       # Preview production build locally
+# Test frontend components
+npm run dev  # Then navigate to specific routes
 ```
 
-### Testing the Backend
-```bash
-# Run comprehensive backend tests
-node scripts/test-everything.js
+## Key Architecture Patterns
 
-# Test specific API endpoints
-node scripts/test-api.js
-```
+### Backend API Structure
+- **RESTful API** with consistent JSON responses
+- **JWT Authentication** with role-based access control
+- **Middleware Chain**: auth → profile selection → controller → response
+- **Error Handling**: Global error middleware with standardized responses
+- **File Uploads**: Multer + Cloudinary integration for media storage
 
-## Database Schema Overview
+### Frontend State Management
+- **React Context** for user authentication and profile state
+- **Custom Hooks** for API calls and data fetching
+- **Component Composition** using shadcn/ui primitives
+- **Responsive Design** with Tailwind CSS utilities
 
-The backend uses a comprehensive database schema with key models:
+### Database Design
+The database follows a hierarchical content structure:
+- Users have multiple Profiles (up to 4)
+- Content is either Movies (single video) or Series (seasons → episodes)
+- User interactions tracked via WatchHistory, MyList, and Likes
+- Content filtered by age rating for kids profiles
 
-### User Management
-- `User`: Core user data with authentication
-- `UserProfile`: Extended profile with preferences and privacy settings
-- `Device` & `Session`: Device tracking and session management
+## Integration Points
 
-### Content System
-- `Content`: Movies, TV shows, documentaries with rich metadata
-- `Season` & `Episode`: TV show structure with detailed episode information
-- `Person`: Actors, directors, crew with relationships to content
-- `Genre`: Hierarchical genre system with parent-child relationships
+### API Base Configuration
+The frontend should connect to the backend at:
+- **Development**: `http://localhost:5000`
+- **Production**: Set via environment variable
 
-### User Interactions
-- `WatchHistory` & `WatchProgress`: Viewing tracking and resume functionality
-- `Rating` & `Review`: User feedback system with moderation
-- `Favorite` & `Watchlist`: User content collections
-- `Follow`: Social following system between users
+### Authentication Flow
+1. User logs in → receives JWT token
+2. User selects profile → profile ID sent in headers (`x-profile-id`)
+3. All protected routes require both JWT and profile selection
+4. Admin users have access to admin-only endpoints
 
-### Social Features
-- `List` & `ListItem`: User-created content lists
-- `Comment` & `Like`: Social engagement on reviews and content
-- `Activity`: Social activity feed tracking
-- `Notification`: User notification system
+### Content Streaming
+- Videos streamed directly from Cloudinary URLs
+- Progress tracking saved every 10 seconds
+- Content marked complete at 90% progress
+- Kids profiles automatically filter by age rating (G, PG only)
 
-## Key API Endpoints
+### File Upload Process (Admin)
+1. Admin uploads video/image files via multipart form data
+2. Files automatically uploaded to Cloudinary
+3. Cloudinary URLs stored in database
+4. Old files cleaned up when content updated/deleted
 
-### Authentication
-- `POST /api/auth/register` - User registration
-- `POST /api/auth/login` - User login with JWT tokens
-- `POST /api/auth/refresh` - Refresh JWT tokens
-- `POST /api/auth/logout` - Secure logout
+## Important Configuration
 
-### Content Discovery
-- `GET /api/content` - Browse content with filtering
-- `GET /api/content/search` - Search content
-- `GET /api/content/trending` - Trending content
-- `GET /api/content/featured` - Featured content
-- `GET /api/content/:id` - Get specific content details
-- `GET /api/content/:id/seasons` - Get TV show seasons
-- `GET /api/genres` - Available genres
-
-### User Interactions
-- `GET /api/user/profile` - User profile (authenticated)
-- `GET /api/user/favorites` - User favorites
-- `GET /api/user/watchlist` - User watchlist
-- `GET /api/user/watch-history` - Watch history
-- `POST /api/user/watch-progress` - Update watch progress
-- `GET /api/user/continue-watching` - Resume watching content
-- `POST /api/content/:id/rate` - Rate content
-- `POST /api/content/:id/review` - Write review
-
-### Health Checks
-- `GET /health` - Server health status
-- `GET /health/db` - Database connection health
-- `GET /api` - API information
-
-## Environment Configuration
-
-### Backend Environment Variables
-Required in `netflix-backend/.env`:
+### Environment Variables
+**Backend** (`.env`):
 ```
 DATABASE_URL="file:./dev.db"
-JWT_SECRET=your-jwt-secret-key
-JWT_REFRESH_SECRET=your-refresh-secret-key
-JWT_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-BCRYPT_ROUNDS=10
-NODE_ENV=development
-PORT=3000
-CORS_ORIGIN="http://localhost:3000,http://localhost:5173"
+JWT_SECRET="your-secret-key"
+CLOUDINARY_CLOUD_NAME="your-cloud-name"
+CLOUDINARY_API_KEY="your-api-key" 
+CLOUDINARY_API_SECRET="your-api-secret"
+EMAIL_USER="your-gmail@gmail.com"
+EMAIL_PASS="your-app-password"
+PORT=5000
+FRONTEND_URL="http://localhost:5173"
 ```
 
-### Frontend Configuration
-The frontend is configured to:
-- Run on port 8080 (configurable in `vite.config.ts`)
-- Use path aliases (`@/` points to `src/`)
-- Connect to backend API at http://localhost:3000
+**Frontend** (create `.env` if needed):
+```
+VITE_API_URL=http://localhost:5000
+```
 
-## Development Workflow
+### Default Login Credentials
+After seeding the database:
+- **Admin**: `admin@netflix.com` / `admin123`
+- **Test User**: `user1@test.com` / `user1123`
 
-### Adding New Features
-1. **Backend**: Add database models in `prisma/schema.prisma`, then run migrations
-2. **Backend**: Create services in `src/services/`, controllers in `src/controllers/`, and routes in `src/routes/`
-3. **Frontend**: Create React components using shadcn/ui patterns and integrate with Redux/React Query
-4. **Testing**: Add tests for new endpoints and functionality
+## Content Management Workflow
 
-### Database Changes
-Always use Prisma migrations for schema changes:
-1. Modify `prisma/schema.prisma`
-2. Run `npm run db:migrate` to create migration
-3. Test changes thoroughly before production
+### Adding Movies (Admin)
+1. Upload video file (MP4/MOV/AVI, max 2GB)
+2. Upload thumbnail image (auto-resized to 500x750px)
+3. Optional: Upload banner image (auto-resized to 1920x1080px)
+4. Fill metadata: title, description, genre, year, age rating, cast, director
 
-### Code Quality Standards
-- TypeScript strict mode enabled
-- ESLint and Prettier configured for consistent formatting
-- Comprehensive error handling with standardized JSON responses
-- Authentication required for user-specific endpoints
-- Input validation and sanitization on all endpoints
+### Adding Series (Admin)
+1. Create series with thumbnail/banner and metadata
+2. Add seasons to the series
+3. Add episodes to each season (with individual videos/thumbnails)
+
+### User Features Integration
+- **My List**: Users can add/remove movies and series
+- **Continue Watching**: Shows incomplete content with progress bars
+- **Recommendations**: Based on viewing history and likes
+- **Search**: Full-text search across titles, descriptions, cast, directors
 
 ## Security Considerations
-- JWT tokens with short expiry and refresh token rotation
-- Password hashing with bcrypt
-- Rate limiting to prevent abuse
-- CORS configured for specific origins
-- Input validation and XSS protection
-- SQL injection prevention through Prisma ORM
 
-## Testing Strategy
-- Jest test suite for backend unit and integration tests
-- API endpoint testing with comprehensive test scripts
-- Database operations testing
-- Authentication flow testing
-- Error handling verification
+### Authentication
+- JWT tokens expire after 7 days
+- Passwords hashed with bcrypt (12 salt rounds)
+- Rate limiting applied to all endpoints
+- CORS configured for frontend domain only
 
-## Production Deployment Notes
-- Switch from SQLite to PostgreSQL for production
-- Configure Redis for caching and session management
-- Set up proper environment variables and secrets management
-- Enable HTTPS and additional security headers
-- Configure monitoring and logging
-- Set up CI/CD pipeline for automated testing and deployment
+### Authorization
+- Profile ownership validated on all user actions
+- Admin routes protected with role-based middleware
+- Kids profiles automatically filter content by age rating
+- File upload limited to admin users only
+
+### Data Protection
+- User passwords never exposed in API responses
+- Cloudinary URLs are public but files auto-optimized
+- Database uses prepared statements (Prisma ORM)
+- Input validation on all endpoints
+
+## Troubleshooting
+
+### Common Issues
+1. **Database connection errors**: Run `npm run db:generate` and `npm run db:migrate`
+2. **Cloudinary upload fails**: Check environment variables and file size limits
+3. **JWT token invalid**: Ensure proper token storage and header formatting
+4. **CORS errors**: Verify frontend URL in backend CORS configuration
+5. **Profile required errors**: Ensure profile ID sent in request headers
+
+### Development Tips
+- Use Prisma Studio (`npm run db:studio`) to inspect database
+- Backend logs all database queries in development mode
+- Frontend dev server supports hot reload for rapid iteration
+- Use browser dev tools to inspect JWT tokens and API responses
+
+## Frontend Integration Guidelines
+
+### API Client Setup
+```typescript
+// Configure axios with base URL and auth interceptors
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000'
+});
+
+// Add JWT token to requests
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+```
+
+### State Management
+```typescript
+// User context for authentication state
+const useAuth = () => {
+  // Handle login/logout/profile selection
+};
+
+// Profile context for active profile
+const useProfile = () => {
+  // Handle profile switching and kids filtering
+};
+```
+
+### Content Display
+- Use existing shadcn/ui components and Tailwind styles
+- Implement video player with progress tracking
+- Add loading states for all API calls  
+- Handle error states gracefully
+- Maintain responsive design across devices
+
+This architecture enables a full-featured Netflix-like streaming platform with proper content management, user profiles, viewing history, and administrative capabilities.

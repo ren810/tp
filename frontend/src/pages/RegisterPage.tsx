@@ -11,10 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
-import { useRegisterMutation } from '@/store/api/netflixApi';
-import { useAppDispatch } from '@/store/hooks';
-import { setCredentials } from '@/store/slices/authSlice';
-import { addToast } from '@/store/slices/uiSlice';
+import { useAuth } from '@/contexts/AuthContext';
 
 const registerSchema = z.object({
   firstName: z.string().min(2, 'First name must be at least 2 characters'),
@@ -33,10 +30,9 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  
-  const [register, { isLoading, error }] = useRegisterMutation();
+  const { register: registerUser, isLoading, isAuthenticated } = useAuth();
 
   const {
     register: registerField,
@@ -49,41 +45,24 @@ export default function RegisterPage() {
   });
 
   useEffect(() => {
-    // Check if user is already logged in
-    const token = localStorage.getItem('accessToken') || document.cookie.includes('accessToken');
-    if (token) {
+    // Redirect if already authenticated
+    if (isAuthenticated) {
       navigate('/', { replace: true });
     }
-  }, [navigate]);
+  }, [isAuthenticated, navigate]);
 
   const onSubmit = async (data: RegisterFormData) => {
-    try {
-      const { confirmPassword, ...registrationData } = data;
-      
-      const result = await register(registrationData).unwrap();
-
-      if (result.success) {
-        const { user, tokens } = result.data;
-        const { accessToken, refreshToken } = tokens;
-        
-        // Auto-login after registration
-        dispatch(setCredentials({ user, accessToken, refreshToken }));
-        
-        dispatch(addToast({
-          type: 'success',
-          title: 'Registration Successful',
-          description: `Welcome to StreamWatch, ${user.firstName}!`,
-        }));
-
-        // Redirect to home page
-        navigate('/', { replace: true });
-      }
-    } catch (err: any) {
-      dispatch(addToast({
-        type: 'error',
-        title: 'Registration Failed',
-        description: err.data?.message || 'Failed to create account. Please try again.',
-      }));
+    setError(null);
+    
+    const { confirmPassword, ...registrationData } = data;
+    
+    const success = await registerUser(registrationData);
+    
+    if (success) {
+      // Redirect to home page (AuthContext handles the success toast)
+      navigate('/', { replace: true });
+    } else {
+      setError('Registration failed. Please try again.');
     }
   };
 
@@ -226,7 +205,7 @@ export default function RegisterPage() {
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  {(error as any)?.data?.message || 'Registration failed. Please try again.'}
+                  {error}
                 </AlertDescription>
               </Alert>
             )}

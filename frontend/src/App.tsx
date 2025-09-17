@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Provider } from 'react-redux';
 import { store } from "@/store";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ProtectedRoute, PublicRoute } from "@/components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
 import AppearancePage from "./pages/AppearancePage";
 import ShowPage from "./pages/ShowPage";
@@ -32,24 +34,88 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/browse" element={<BrowsePage />} />
-            <Route path="/search" element={<SearchPage />} />
-            <Route path="/trending" element={<TrendingPage />} />
-            <Route path="/featured" element={<FeaturedPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/favorites" element={<FavoritesPage />} />
-            <Route path="/watchlist" element={<WatchlistPage />} />
-            <Route path="/watch/:id" element={<WatchPage />} />
-            <Route path="/show/:id" element={<ShowPage />} />
-            <Route path="/appearance" element={<AppearancePage />} />
-            <Route path="/admin" element={<AdminDashboard />} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <AuthProvider>
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/login" element={
+                <PublicRoute>
+                  <LoginPage />
+                </PublicRoute>
+              } />
+              <Route path="/register" element={
+                <PublicRoute>
+                  <RegisterPage />
+                </PublicRoute>
+              } />
+              
+              {/* Protected Routes */}
+              <Route path="/" element={
+                <ProtectedRoute>
+                  <HomePage />
+                </ProtectedRoute>
+              } />
+              <Route path="/browse" element={
+                <ProtectedRoute>
+                  <BrowsePage />
+                </ProtectedRoute>
+              } />
+              <Route path="/search" element={
+                <ProtectedRoute>
+                  <SearchPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/trending" element={
+                <ProtectedRoute>
+                  <TrendingPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/featured" element={
+                <ProtectedRoute>
+                  <FeaturedPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/profile" element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              } />
+              <Route path="/favorites" element={
+                <ProtectedRoute>
+                  <FavoritesPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/watchlist" element={
+                <ProtectedRoute>
+                  <WatchlistPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/watch/:id" element={
+                <ProtectedRoute>
+                  <WatchPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/show/:id" element={
+                <ProtectedRoute>
+                  <ShowPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/appearance" element={
+                <ProtectedRoute>
+                  <AppearancePage />
+                </ProtectedRoute>
+              } />
+              
+              {/* Admin Routes */}
+              <Route path="/admin" element={
+                <ProtectedRoute adminRequired>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              } />
+              
+              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AuthProvider>
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>

@@ -2,7 +2,7 @@ import axios from 'axios';
 import Cookies from 'js-cookie';
 
 // API Base Configuration
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 // Create axios instance
 export const api = axios.create({
@@ -40,7 +40,7 @@ api.interceptors.response.use(
       try {
         const refreshToken = Cookies.get('refreshToken');
         if (refreshToken) {
-          const response = await axios.post(`${BASE_URL}/auth/refresh`, {
+          const response = await axios.post(`${BASE_URL}/auth/refresh-token`, {
             refreshToken
           });
 
@@ -84,38 +84,43 @@ export interface PaginatedResponse<T> {
   };
 }
 
-// Content Types
-export interface Content {
+// Movie type matching backend
+export interface Movie {
   id: string;
   title: string;
-  originalTitle?: string;
-  slug: string;
   description: string;
-  synopsis?: string;
-  tagline?: string;
-  type: 'MOVIE' | 'TV_SHOW' | 'DOCUMENTARY';
-  releaseDate: string;
-  productionYear: number;
-  country?: string;
-  language: string;
-  originalLanguage: string;
-  contentRating: string;
-  maturityLevel: string;
-  imdbRating?: number;
-  tmdbRating?: number;
-  duration?: number;
-  posterUrl: string;
-  backdropUrl?: string;
-  logoUrl?: string;
-  trailerUrl?: string;
-  videoUrl?: string;
-  totalSeasons?: number;
-  totalEpisodes?: number;
-  viewCount: number;
-  popularity: number;
-  trending: boolean;
-  featured: boolean;
+  videoUrl: string;
+  thumbnailUrl: string;
+  bannerUrl?: string;
+  duration: number; // in minutes
+  genre: string;
+  year: number;
+  ageRating: string; // G, PG, PG-13, R, NC-17
+  cast: string[]; // JSON string array parsed
+  director: string;
+  views: number;
+  createdAt: string;
+}
+
+// Series type matching backend
+export interface Series {
+  id: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string;
+  bannerUrl?: string;
+  genre: string;
+  year: number;
+  ageRating: string;
+  cast: string[];
+  creator: string;
+  createdAt: string;
   seasons?: Season[];
+}
+
+// Generic Content type
+export interface Content extends Movie {
+  type?: 'movie' | 'series';
 }
 
 export interface Season {

@@ -1,628 +1,175 @@
-// Complete Netflix-Like Streaming Platform Database Schema for Neon DB (PostgreSQL)
-// Production-ready schema with all features including watch history
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-// ================================================================================================
-// USER MANAGEMENT MODELS
-// ================================================================================================
-
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String   // Hashed password using bcrypt for security
-  firstName String
-  lastName  String
-  role      String   @default("USER") // USER, ADMIN, MODERATOR, CONTENT_MANAGER
-  
-  // Email verification and account status
-  emailVerified   Boolean   @default(false)
-  emailVerifyToken String?
-  resetPasswordToken String?
-  resetPasswordExpires DateTime?
-  isActive        Boolean   @default(true)
-  isSuspended     Boolean   @default(false)
-  suspendedReason String?
-  
-  // User profile - one-to-one relationship
-  profile UserProfile?
-  
-  // Content interaction tracking
-  watchHistory     WatchHistory[]
-  watchProgress    WatchProgress[]
-  ratings          Rating[]
-  reviews          Review[]
-  favorites        Favorite[]
-  watchlist        Watchlist[]
-  
-  // Social features
-  following        Follow[] @relation("Follower")
-  followers        Follow[] @relation("Following")
-  lists            List[]
-  comments         Comment[]
-  likes            Like[]
-  
-  // Notifications and activity
-  notifications    Notification[]
-  activities       Activity[]
-  
-  // Device and session management
-  devices          Device[]
-  sessions         Session[]
-  
-  // Analytics
-  viewingStats     ViewingStats?
-  recommendations  Recommendation[]
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
+  id        String    @id @default(cuid())
+  email     String    @unique
+  password  String
+  isAdmin   Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  profiles  Profile[]
+
   @@map("users")
 }
 
-model UserProfile {
-  id     String @id @default(cuid())
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String @unique
-  
-  // Personal information
-  avatar          String?
-  bio             String?
-  dateOfBirth     DateTime?
-  country         String?
-  language        String   @default("en")
-  timezone        String?
-  
-  // Viewing preferences
-  preferredGenres    String? // JSON string of genre IDs
-  contentRating      String @default("GENERAL")
-  autoplayNext       Boolean  @default(true)
-  autoplayPreviews   Boolean  @default(true)
-  subtitleLanguage   String   @default("off")
-  audioLanguage      String   @default("original")
-  videoQuality       String @default("AUTO")
-  
-  // Parental controls
-  maturityLevel      String @default("ALL")
-  parentalPin        String?
-  
-  // Privacy settings
-  profilePrivacy     String @default("PRIVATE")
-  activityPrivacy    String @default("FRIENDS")
-  allowRecommendations Boolean @default(true)
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@map("user_profiles")
+model Profile {
+  id           String         @id @default(cuid())
+  userId       String
+  name         String
+  avatar       String?
+  isKid        Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  likes        Like[]
+  myList       MyList[]
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  watchHistory WatchHistory[]
+
+  @@map("profiles")
 }
 
-// ================================================================================================
-// CONTENT MANAGEMENT MODELS
-// ================================================================================================
+model Genre {
+  id     String   @id @default(cuid())
+  name   String   @unique
+  movies Movie[]
+  series Series[]
 
-model Content {
-  id String @id @default(cuid())
-  
-  // Basic content information
-  title             String
-  originalTitle     String?
-  slug              String  @unique
-  description       String
-  synopsis          String?
-  tagline           String?
-  
-  // Content classification
-  type              String // MOVIE, TV_SHOW, DOCUMENTARY, etc.
-  tags              String? // JSON string of tags
-  
-  // Release information
-  releaseDate       DateTime
-  productionYear    Int
-  country           String? // JSON string of countries
-  language          String
-  originalLanguage  String
-  
-  // Content ratings
-  contentRating     String
-  maturityLevel     String
-  imdbRating        Float?
-  tmdbRating        Float?
-  rottenTomatoesRating Float?
-  
-  // Technical specifications
-  duration          Int? // For movies in minutes
-  videoQuality      String? // JSON string of qualities
-  audioFormats      String? // JSON string of formats
-  subtitleLanguages String? // JSON string of languages
-  aspectRatio       String?
-  
-  // Media assets
-  posterUrl         String
-  backdropUrl       String?
-  logoUrl           String?
-  thumbnails        String? // JSON string of thumbnail URLs
-  trailerUrl        String?
-  teaserUrl         String?
-  
-  // TV Show specific fields
-  totalSeasons      Int?
-  totalEpisodes     Int?
-  episodeRuntime    Int?
-  status            String @default("RELEASED")
-  seasons           Season[]
-  
-  // Movie specific fields
-  videoUrl          String?
-  budget            Int?
-  revenue           Int?
-  
-  // Analytics
-  viewCount         Int   @default(0)
-  popularity        Float    @default(0.0)
-  trending          Boolean  @default(false)
-  featured          Boolean  @default(false)
-  weeklyViews       Int   @default(0)
-  monthlyViews      Int   @default(0)
-  
-  // User interactions
-  ratings           Rating[]
-  reviews           Review[]
-  favorites         Favorite[]
-  watchHistory      WatchHistory[]
-  watchProgress     WatchProgress[]
-  watchlist         Watchlist[]
-  listItems         ListItem[]
-  
-  // Content availability
-  availableCountries String? // JSON string of countries
-  blockedCountries   String? // JSON string of countries
-  availableFrom      DateTime?
-  availableUntil     DateTime?
-  
-  // Admin controls
-  isActive          Boolean  @default(true)
-  isBlocked         Boolean  @default(false)
-  moderationNotes   String?
-  approvalStatus    String @default("APPROVED")
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@map("content")
+  @@map("genres")
+}
+
+model Movie {
+  id           String         @id @default(cuid())
+  title        String
+  description  String
+  videoUrl     String
+  thumbnailUrl String
+  bannerUrl    String?
+  duration     Int
+  genre        String
+  year         Int
+  ageRating    String
+  cast         String
+  director     String
+  views        Int            @default(0)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  likes        Like[]
+  genreObj     Genre          @relation(fields: [genre], references: [name])
+  myList       MyList[]
+  watchHistory WatchHistory[]
+
+  @@map("movies")
+}
+
+model Series {
+  id           String   @id @default(cuid())
+  title        String
+  description  String
+  thumbnailUrl String
+  bannerUrl    String?
+  genre        String
+  year         Int
+  ageRating    String
+  cast         String
+  creator      String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  likes        Like[]
+  myList       MyList[]
+  seasons      Season[]
+  genreObj     Genre    @relation(fields: [genre], references: [name])
+
+  @@map("series")
 }
 
 model Season {
-  id        String  @id @default(cuid())
-  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  contentId String
-  
-  seasonNumber  Int
-  title         String?
-  description   String?
-  releaseDate   DateTime?
-  posterUrl     String?
-  trailerUrl    String?
-  
-  // Season analytics
-  viewCount     Int @default(0)
-  averageRating Float?
-  
-  episodes Episode[]
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@unique([contentId, seasonNumber])
+  id           String    @id @default(cuid())
+  seriesId     String
+  seasonNumber Int
+  title        String
+  year         Int
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  episodes     Episode[]
+  series       Series    @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  @@unique([seriesId, seasonNumber])
   @@map("seasons")
 }
 
 model Episode {
-  id       String @id @default(cuid())
-  season   Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
-  seasonId String
-  
+  id            String         @id @default(cuid())
+  seasonId      String
   episodeNumber Int
   title         String
-  description   String?
-  duration      Int // Duration in minutes
-  releaseDate   DateTime?
-  airDate       DateTime?
-  
-  // Media assets
+  description   String
   videoUrl      String
-  thumbnailUrl  String?
-  
-  // Episode-specific cast and crew as JSON strings
-  guestStars    String? // JSON string
-  directors     String? // JSON string
-  writers       String? // JSON string
-  
-  // Episode analytics
-  viewCount     Int @default(0)
-  averageRating Float?
-  
-  // User interactions
+  thumbnailUrl  String
+  duration      Int
+  views         Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  season        Season         @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   watchHistory  WatchHistory[]
-  watchProgress WatchProgress[]
-  ratings       Rating[]
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
+
   @@unique([seasonId, episodeNumber])
   @@map("episodes")
 }
 
-// ================================================================================================
-// GENRE MANAGEMENT
-// ================================================================================================
-
-model Genre {
-  id          String    @id @default(cuid())
-  name        String    @unique
-  slug        String    @unique
-  description String?
-  
-  // Hierarchical genre support
-  parent   Genre?  @relation("GenreHierarchy", fields: [parentId], references: [id])
-  parentId String?
-  children Genre[] @relation("GenreHierarchy")
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@map("genres")
-}
-
-// ================================================================================================
-// USER INTERACTION MODELS
-// ================================================================================================
-
 model WatchHistory {
   id        String   @id @default(cuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  content   Content? @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  contentId String?
-  episode   Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  profileId String
+  movieId   String?
   episodeId String?
-  
-  // Viewing session details
-  watchedAt       DateTime @default(now())
-  watchDuration   Int      // Time actually watched in seconds
-  totalDuration   Int      // Total content duration in seconds
-  completedWatch  Boolean  @default(false)
-  watchPercentage Float?   // Calculated percentage watched
-  
-  // Device and session information
-  device          String?
-  deviceType      String?
-  ipAddress       String?
-  userAgent       String?
-  country         String?
-  
-  // Video quality during session
-  videoQuality    String?
-  
+  progress  Int
+  duration  Int
+  completed Boolean  @default(false)
+  watchedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  episode   Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  movie     Movie?   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, movieId])
+  @@unique([profileId, episodeId])
   @@map("watch_history")
 }
 
-model WatchProgress {
+model MyList {
   id        String   @id @default(cuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  content   Content? @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  contentId String?
-  episode   Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
-  episodeId String?
-  
-  progress      Int      // Progress in seconds
-  totalDuration Int      // Total duration in seconds
-  lastWatched   DateTime @default(now())
-  
-  @@unique([userId, contentId])
-  @@unique([userId, episodeId])
-  @@map("watch_progress")
-}
+  profileId String
+  movieId   String?
+  seriesId  String?
+  addedAt   DateTime @default(now())
+  movie     Movie?   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  series    Series?  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
 
-model Rating {
-  id        String   @id @default(cuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  content   Content? @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  contentId String?
-  episode   Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
-  episodeId String?
-  
-  rating    Int // 1-5 stars
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@unique([userId, contentId])
-  @@unique([userId, episodeId])
-  @@map("ratings")
-}
-
-model Review {
-  id        String  @id @default(cuid())
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  contentId String
-  
-  title     String
-  body      String
-  rating    Int // 1-5 stars
-  
-  // Moderation system
-  isApproved Boolean @default(false)
-  isFlagged  Boolean @default(false)
-  flagReason String?
-  
-  // Review engagement
-  helpfulCount   Int @default(0)
-  notHelpfulCount Int @default(0)
-  likes          Like[]
-  comments       Comment[]
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@map("reviews")
-}
-
-model Favorite {
-  id        String  @id @default(cuid())
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  contentId String
-  
-  createdAt DateTime @default(now())
-  
-  @@unique([userId, contentId])
-  @@map("favorites")
-}
-
-model Watchlist {
-  id        String  @id @default(cuid())
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  contentId String
-  
-  priority  Int @default(0)
-  
-  createdAt DateTime @default(now())
-  
-  @@unique([userId, contentId])
-  @@map("watchlist")
-}
-
-// ================================================================================================
-// SOCIAL FEATURES
-// ================================================================================================
-
-model Follow {
-  id          String @id @default(cuid())
-  follower    User   @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
-  followerId  String
-  following   User   @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
-  followingId String
-  
-  createdAt DateTime @default(now())
-  
-  @@unique([followerId, followingId])
-  @@map("follows")
-}
-
-model List {
-  id          String @id @default(cuid())
-  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId      String
-  
-  name        String
-  description String?
-  isPublic    Boolean @default(false)
-  isCollaborative Boolean @default(false)
-  
-  items       ListItem[]
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@map("lists")
-}
-
-model ListItem {
-  id        String  @id @default(cuid())
-  list      List    @relation(fields: [listId], references: [id], onDelete: Cascade)
-  listId    String
-  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  contentId String
-  
-  order     Int
-  note      String?
-  
-  createdAt DateTime @default(now())
-  
-  @@unique([listId, contentId])
-  @@map("list_items")
-}
-
-model Comment {
-  id        String   @id @default(cuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  review    Review?  @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  reviewId  String?
-  parent    Comment? @relation("CommentReplies", fields: [parentId], references: [id])
-  parentId  String?
-  
-  content   String
-  isApproved Boolean @default(true)
-  isFlagged Boolean @default(false)
-  
-  replies   Comment[] @relation("CommentReplies")
-  likes     Like[]
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
-  @@map("comments")
+  @@unique([profileId, movieId])
+  @@unique([profileId, seriesId])
+  @@map("my_list")
 }
 
 model Like {
   id        String   @id @default(cuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  review    Review?  @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  reviewId  String?
-  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  commentId String?
-  
-  createdAt DateTime @default(now())
-  
-  @@unique([userId, reviewId])
-  @@unique([userId, commentId])
-  @@map("likes")
-}
-
-// ================================================================================================
-// NOTIFICATION AND ACTIVITY MODELS
-// ================================================================================================
-
-model Notification {
-  id     String @id @default(cuid())
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String
-  
-  type    String // NotificationType as string
-  title   String
-  message String
-  data    String? // JSON string for additional data
-  
-  isRead  Boolean @default(false)
-  readAt  DateTime?
-  
-  createdAt DateTime @default(now())
-  
-  @@map("notifications")
-}
-
-model Activity {
-  id     String @id @default(cuid())
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String
-  
-  type        String // ActivityType as string
-  description String
-  entityType  String?
-  entityId    String?
-  isPublic    Boolean @default(true)
-  
-  createdAt DateTime @default(now())
-  
-  @@map("activities")
-}
-
-// ================================================================================================
-// DEVICE AND SESSION MANAGEMENT
-// ================================================================================================
-
-model Device {
-  id       String @id @default(cuid())
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId   String
-  
-  deviceId    String   @unique
-  deviceName  String
-  deviceType  String   // DeviceType as string
-  userAgent   String
-  ipAddress   String?
-  lastActive  DateTime @default(now())
-  isActive    Boolean  @default(true)
-  
-  sessions Session[]
-  
-  createdAt DateTime @default(now())
-  
-  @@map("devices")
-}
-
-model Session {
-  id       String @id @default(cuid())
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId   String
-  device   Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  deviceId String
-  
-  sessionToken String   @unique
-  refreshToken String   @unique
-  expiresAt    DateTime
-  lastActive   DateTime @default(now())
-  isActive     Boolean  @default(true)
-  
-  createdAt DateTime @default(now())
-  
-  @@map("sessions")
-}
-
-// ================================================================================================
-// ANALYTICS MODELS
-// ================================================================================================
-
-model ViewingStats {
-  id     String @id @default(cuid())
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String @unique
-  
-  totalWatchTime      Int @default(0) // Total minutes watched
-  totalContent        Int    @default(0)
-  totalMovies         Int    @default(0)
-  totalTVShows        Int    @default(0)
-  totalEpisodes       Int    @default(0)
-  
-  favoriteGenres      String? // JSON string of top genres
-  averageSessionTime  Int      @default(0)
-  peakWatchingHour    Int?
-  
-  thisWeekWatchTime   Int @default(0)
-  thisMonthWatchTime  Int @default(0)
-  
+  profileId String
+  movieId   String?
+  seriesId  String?
+  isLike    Boolean
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
-  @@map("viewing_stats")
-}
+  movie     Movie?   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  series    Series?  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
 
-model Recommendation {
-  id     String @id @default(cuid())
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String
-  
-  type           String // RecommendationType as string
-  algorithm      String
-  score          Float
-  reason         String
-  
-  metadata       String? // JSON string
-  
-  isViewed       Boolean @default(false)
-  isClicked      Boolean @default(false)
-  isInteracted   Boolean @default(false)
-  
-  createdAt DateTime @default(now())
-  expiresAt DateTime
-  
-  @@map("recommendations")
+  @@unique([profileId, movieId])
+  @@unique([profileId, seriesId])
+  @@map("likes")
 }

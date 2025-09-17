@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,10 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
 
-import { useLoginMutation } from '@/store/api/netflixApi';
-import { useAppDispatch } from '@/store/hooks';
-import { setCredentials } from '@/store/slices/authSlice';
-import { addToast } from '@/store/slices/uiSlice';
+import { useAuth } from '@/contexts/AuthContext';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -27,10 +24,10 @@ type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  
-  const [login, { isLoading, error }] = useLoginMutation();
+  const [searchParams] = useSearchParams();
+  const { login, isLoading, isAuthenticated } = useAuth();
 
   const {
     register,
@@ -45,55 +42,24 @@ export default function LoginPage() {
   const rememberMe = watch('rememberMe');
 
   useEffect(() => {
-    // Check if user is already logged in
-    const token = localStorage.getItem('accessToken') || document.cookie.includes('accessToken');
-    if (token) {
-      navigate('/', { replace: true });
+    // Redirect if already authenticated
+    if (isAuthenticated) {
+      const redirectTo = searchParams.get('redirect') || '/';
+      navigate(redirectTo, { replace: true });
     }
-  }, [navigate]);
+  }, [isAuthenticated, navigate, searchParams]);
 
   const onSubmit = async (data: LoginFormData) => {
-    try {
-      const deviceInfo = {
-        deviceName: navigator.userAgent.includes('Mobile') ? 'Mobile Device' : 'Desktop',
-        deviceType: navigator.userAgent.includes('Mobile') ? 'MOBILE' : 'DESKTOP',
-      };
-
-      const result = await login({
-        email: data.email,
-        password: data.password,
-        deviceInfo,
-      }).unwrap();
-
-      if (result.success) {
-        const { user, tokens } = result.data;
-        const { accessToken, refreshToken } = tokens;
-        
-        // Store credentials
-        dispatch(setCredentials({ user, accessToken, refreshToken }));
-        
-        // Show success toast
-        dispatch(addToast({
-          type: 'success',
-          title: 'Login Successful',
-          description: `Welcome back, ${user.firstName}!`,
-        }));
-
-        // Remember me functionality
-        if (data.rememberMe) {
-          localStorage.setItem('rememberMe', 'true');
-        }
-
-        // Redirect to home or intended page
-        const redirectTo = new URLSearchParams(window.location.search).get('redirect') || '/';
-        navigate(redirectTo, { replace: true });
-      }
-    } catch (err: any) {
-      dispatch(addToast({
-        type: 'error',
-        title: 'Login Failed',
-        description: err.data?.message || 'Invalid email or password. Please try again.',
-      }));
+    setError(null);
+    
+    const success = await login(data.email, data.password, data.rememberMe);
+    
+    if (success) {
+      // Redirect to intended page
+      const redirectTo = searchParams.get('redirect') || '/';
+      navigate(redirectTo, { replace: true });
+    } else {
+      setError('Login failed. Please check your credentials.');
     }
   };
 
@@ -181,7 +147,7 @@ export default function LoginPage() {
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  {(error as any)?.data?.message || 'Login failed. Please try again.'}
+                  {error}
                 </AlertDescription>
               </Alert>
             )}

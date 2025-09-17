@@ -7,130 +7,84 @@ import { Input } from "@/components/ui/input";
 import { LampDemo } from "@/components/ui/lamp";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { useSearchContentQuery, useGetFeaturedContentQuery, useGetTrendingContentQuery } from "@/store/api/netflixApi";
+import { netflixApiService, Movie, Series } from "@/lib/netflixApi";
 import { useAppSelector } from "@/store/hooks";
 
-// Import poster images
-import alienEarthPoster from "@/assets/alien-earth-poster.jpg";
-import summerPrettyPoster from "@/assets/summer-pretty-poster.jpg";
-import walkingDeadPoster from "@/assets/walking-dead-poster.jpg";
-import peacemakerPoster from "@/assets/peacemaker-poster.jpg";
-import chiefOfWarPoster from "@/assets/chief-of-war-poster.jpg";
-import breakingBadPoster from "@/assets/breaking-bad-poster.jpg";
-import strangerThingsPoster from "@/assets/stranger-things-poster.jpg";
-import wednesdayPoster from "@/assets/wednesday-poster.jpg";
-
-// Mock data for the carousels
-const onTheAirShows = [
-  {
-    id: "1",
-    title: "Alien: Earth",
-    type: "Show" as const,
-    year: 2025,
-    poster: alienEarthPoster
-  },
-  {
-    id: "2",
-    title: "The Summer I Turned Pretty",
-    type: "Show" as const,
-    year: 2022,
-    poster: summerPrettyPoster
-  },
-  {
-    id: "3",
-    title: "The Walking Dead: Daryl Dixon",
-    type: "Show" as const,
-    year: 2023,
-    poster: walkingDeadPoster
-  },
-  {
-    id: "4",
-    title: "The Terminal List: Dark Wolf",
-    type: "Show" as const,
-    year: 2025,
-    poster: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=300&h=450&fit=crop"
-  },
-  {
-    id: "5",
-    title: "Peacemaker",
-    type: "Show" as const,
-    year: 2022,
-    poster: peacemakerPoster
-  },
-  {
-    id: "6",
-    title: "Chief of War",
-    type: "Show" as const,
-    year: 2025,
-    poster: chiefOfWarPoster
-  },
-  {
-    id: "7",
-    title: "Task",
-    type: "Show" as const,
-    year: 2025,
-    poster: "https://images.unsplash.com/photo-1489599510025-4ca6e7e6c727?w=300&h=450&fit=crop"
-  }
-];
-
-const topRatedShows = [
-  {
-    id: "8",
-    title: "Breaking Bad",
-    type: "Show" as const,
-    year: 2008,
-    poster: breakingBadPoster
-  },
-  {
-    id: "9",
-    title: "The Crown",
-    type: "Show" as const,
-    year: 2016,
-    poster: "https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=300&h=450&fit=crop"
-  },
-  {
-    id: "10",
-    title: "Stranger Things",
-    type: "Show" as const,
-    year: 2016,
-    poster: strangerThingsPoster
-  },
-  {
-    id: "11",
-    title: "The Mandalorian",
-    type: "Show" as const,
-    year: 2019,
-    poster: "https://images.unsplash.com/photo-1446776877081-d282a0f896e2?w=300&h=450&fit=crop"
-  },
-  {
-    id: "12",
-    title: "House of the Dragon",
-    type: "Show" as const,
-    year: 2022,
-    poster: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=300&h=450&fit=crop"
-  }
-];
 
 export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [searchResults, setSearchResults] = useState<Movie[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [featuredContent, setFeaturedContent] = useState<Movie[]>([]);
+  const [trendingContent, setTrendingContent] = useState<Movie[]>([]);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
-  // API queries
-  const { data: searchResults, isLoading: searchLoading } = useSearchContentQuery(
-    { q: searchQuery, limit: 10 },
-    { skip: !searchQuery || searchQuery.length < 2 }
-  );
-  
-  const { data: featuredContent } = useGetFeaturedContentQuery({ limit: 10 });
-  const { data: trendingContent } = useGetTrendingContentQuery({ limit: 10 });
+  // Load initial data
+  useEffect(() => {
+    const loadInitialData = async () => {
+      try {
+        // Use the API service to fetch different categories
+        const [moviesResponse, trendingResponse] = await Promise.all([
+          netflixApiService.movies.getAll({ limit: 20 }),
+          netflixApiService.movies.getTrending({ limit: 10 })
+        ]);
+        
+        // Backend returns { success, message, data } - extract the data field
+        if (moviesResponse.data?.success && moviesResponse.data?.data) {
+          setFeaturedContent(moviesResponse.data.data);
+        }
+        
+        if (trendingResponse.data?.success && trendingResponse.data?.data) {
+          setTrendingContent(trendingResponse.data.data);
+        }
+        
+        console.log('Content loaded successfully:', {
+          featured: moviesResponse.data?.data?.length || 0,
+          trending: trendingResponse.data?.data?.length || 0
+        });
+        
+      } catch (error) {
+        console.error('Error loading initial data:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load content. Please check if backend is running on port 5000.",
+          variant: "destructive",
+        });
+      }
+    };
+
+    loadInitialData();
+  }, [toast]);
 
   // Handle search input changes
-  const handleSearchChange = (value: string) => {
+  const handleSearchChange = async (value: string) => {
     setSearchQuery(value);
     setShowSearchResults(value.length > 0);
+    
+    if (value.length > 1) {
+      setSearchLoading(true);
+      try {
+        // Use the API service for search
+        const response = await netflixApiService.movies.search(value, { limit: 10 });
+        
+        // Backend returns { success, message, data } - extract the data field
+        if (response.data?.success && response.data?.data) {
+          setSearchResults(response.data.data);
+        } else {
+          setSearchResults([]);
+        }
+      } catch (error) {
+        console.error('Search error:', error);
+        setSearchResults([]);
+      } finally {
+        setSearchLoading(false);
+      }
+    } else {
+      setSearchResults([]);
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -175,31 +129,31 @@ export default function HomePage() {
                       <div className="p-4 text-center text-muted-foreground">
                         Searching...
                       </div>
-                    ) : searchResults?.data?.content?.length ? (
+                    ) : searchResults.length > 0 ? (
                       <div className="p-2">
-                        {searchResults.data.content.map((item: any) => (
+                        {searchResults.map((item: Movie) => (
                           <div
                             key={item.id}
                             className="flex items-center gap-3 p-3 hover:bg-accent/50 rounded-md cursor-pointer transition-colors"
                             onClick={() => handleContentClick(item.id)}
                           >
                             <img 
-                              src={item.posterUrl} 
+                              src={item.thumbnailUrl} 
                               alt={item.title}
                               className="w-12 h-16 object-cover rounded"
                             />
                             <div className="flex-1">
                               <h4 className="font-medium">{item.title}</h4>
                               <p className="text-sm text-muted-foreground">
-                                {item.type} • {item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A'}
+                                Movie • {item.year}
                               </p>
-                              {item.imdbRating && (
-                                <div className="text-xs text-yellow-500">★ {item.imdbRating}</div>
-                              )}
+                              <div className="text-xs text-muted-foreground">
+                                {item.genre} • {item.duration}min • {item.views} views
+                              </div>
                             </div>
                           </div>
                         ))}
-                        {searchResults.data.content.length > 0 && (
+                        {searchResults.length > 0 && (
                           <div className="p-3 border-t border-border/50">
                             <Button 
                               variant="ghost" 
@@ -226,42 +180,54 @@ export default function HomePage() {
 
       {/* Content Sections */}
       <div className="container mx-auto px-4 pb-12 space-y-8 -mt-40 z-100">
-        {/* Featured Content */}
-        {featuredContent?.data?.featured && (
-          <MediaCarousel 
-            title="Featured" 
-            items={featuredContent.data.featured.map((item: any) => ({
-              id: item.id,
-              title: item.title,
-              type: item.type,
-              year: item.releaseDate ? new Date(item.releaseDate).getFullYear() : null,
-              poster: item.posterUrl
-            }))}
-            showViewMore={true} 
-          />
-        )}
-        
         {/* Trending Content */}
-        {trendingContent?.data?.trending && (
+        {trendingContent.length > 0 && (
           <MediaCarousel 
             title="Trending Now" 
-            items={trendingContent.data.trending.map((item: any) => ({
+            items={trendingContent.map((item: Movie) => ({
               id: item.id,
               title: item.title,
-              type: item.type,
-              year: item.releaseDate ? new Date(item.releaseDate).getFullYear() : null,
-              poster: item.posterUrl
+              type: "Movie" as const,
+              year: item.year,
+              poster: item.thumbnailUrl
             }))}
             showViewMore={true} 
+            onItemClick={handleContentClick}
           />
         )}
         
-        {/* Fallback to mock data if API data is not available */}
-        {(!featuredContent?.data?.featured || !trendingContent?.data?.trending) && (
-          <>
-            <MediaCarousel title="In Cinemas" items={onTheAirShows} showViewMore={true} />
-            <MediaCarousel title="Top Rated" items={topRatedShows} showViewMore={true} />
-          </>
+        {/* Featured Content */}
+        {featuredContent.length > 0 && (
+          <MediaCarousel 
+            title="Popular Movies" 
+            items={featuredContent.map((item: Movie) => ({
+              id: item.id,
+              title: item.title,
+              type: "Movie" as const,
+              year: item.year,
+              poster: item.thumbnailUrl
+            }))}
+            showViewMore={true} 
+            onItemClick={handleContentClick}
+          />
+        )}
+        
+        {/* Show loading or empty state instead of fallback */}
+        {(trendingContent.length === 0 && featuredContent.length === 0) && (
+          <div className="text-center py-16">
+            <h2 className="text-2xl font-semibold mb-4">Welcome to Netflix</h2>
+            <p className="text-muted-foreground mb-6">
+              Start by browsing our extensive collection of movies and TV shows
+            </p>
+            <div className="flex gap-4 justify-center">
+              <Button onClick={() => navigate('/browse')}>
+                Browse All Content
+              </Button>
+              <Button variant="outline" onClick={() => navigate('/trending')}>
+                See What's Trending
+              </Button>
+            </div>
+          </div>
         )}
       </div>
 
