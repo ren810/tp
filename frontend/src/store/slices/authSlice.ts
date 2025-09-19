@@ -1,5 +1,4 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import Cookies from 'js-cookie';
 import type { User } from '@/lib/netflixApiService';
 
 interface AuthState {
@@ -12,10 +11,10 @@ interface AuthState {
 
 const initialState: AuthState = {
   user: null,
-  isAuthenticated: !!Cookies.get('accessToken'),
+  isAuthenticated: false,
   isLoading: false,
-  accessToken: Cookies.get('accessToken') || null,
-  refreshToken: Cookies.get('refreshToken') || null,
+  accessToken: null,
+  refreshToken: null,
 };
 
 const authSlice = createSlice({
@@ -37,9 +36,9 @@ const authSlice = createSlice({
       state.accessToken = accessToken;
       state.refreshToken = refreshToken;
       
-      // Store tokens in cookies
-      Cookies.set('accessToken', accessToken, { expires: 1/24 }); // 1 hour
-      Cookies.set('refreshToken', refreshToken, { expires: 7 }); // 7 days
+      // In demo mode, just store in localStorage for persistence
+      localStorage.setItem('demo_user', JSON.stringify(user));
+      localStorage.setItem('demo_authenticated', 'true');
     },
     
     updateUser: (state, action: PayloadAction<Partial<User>>) => {
@@ -58,9 +57,9 @@ const authSlice = createSlice({
       state.accessToken = null;
       state.refreshToken = null;
       
-      // Remove tokens from cookies
-      Cookies.remove('accessToken');
-      Cookies.remove('refreshToken');
+      // Remove demo data from localStorage
+      localStorage.removeItem('demo_user');
+      localStorage.removeItem('demo_authenticated');
     },
     
     updateTokens: (
@@ -77,11 +76,7 @@ const authSlice = createSlice({
         state.refreshToken = refreshToken;
       }
       
-      // Update cookies
-      Cookies.set('accessToken', accessToken, { expires: 1/24 });
-      if (refreshToken) {
-        Cookies.set('refreshToken', refreshToken, { expires: 7 });
-      }
+      // In demo mode, no need to persist tokens
     },
   },
 });

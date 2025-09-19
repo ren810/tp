@@ -12,7 +12,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
-import { netflixApiService, Movie, Series } from '@/lib/netflixApiService';
+import { mockNetflixApiService } from '@/lib/mockApiService';
+import { Movie, Series } from '@/lib/netflixApiService';
 import { useToast } from '@/hooks/use-toast';
 
 export default function SearchPage() {
@@ -52,31 +53,19 @@ export default function SearchPage() {
         ...(searchFilters.rating && { ageRating: searchFilters.rating }),
       };
 
-      let results: (Movie | Series)[] = [];
+      // Use unified search from mock API
+      const searchResponse = await mockNetflixApiService.content.search({
+        q: searchQuery,
+        type: searchFilters.type === 'MOVIE' ? 'movie' : searchFilters.type === 'TV_SHOW' ? 'series' : undefined,
+        genres: searchFilters.genre,
+        limit: 20,
+      });
 
-      if (searchFilters.type === 'MOVIE' || searchFilters.type === '') {
-        try {
-          const movieResponse = await netflixApiService.movies.search(searchQuery, searchParams);
-          if (movieResponse.data?.success) {
-            results = [...results, ...movieResponse.data.data];
-          }
-        } catch (err) {
-          console.error('Movie search error:', err);
-        }
+      if (searchResponse.success && searchResponse.data) {
+        setSearchResults(searchResponse.data.content);
+      } else {
+        setSearchResults([]);
       }
-
-      if (searchFilters.type === 'TV_SHOW' || searchFilters.type === '') {
-        try {
-          const seriesResponse = await netflixApiService.series.search(searchQuery, searchParams);
-          if (seriesResponse.data?.success) {
-            results = [...results, ...seriesResponse.data.data];
-          }
-        } catch (err) {
-          console.error('Series search error:', err);
-        }
-      }
-
-      setSearchResults(results);
     } catch (err: any) {
       console.error('Search error:', err);
       setError('Failed to search content');

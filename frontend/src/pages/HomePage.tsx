@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { LampDemo } from "@/components/ui/lamp";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { netflixApiService, Movie, Series } from "@/lib/netflixApi";
+import { mockNetflixApiService } from "@/lib/mockApiService";
+import { Movie, Series } from "@/lib/netflixApiService";
 import { useAppSelector } from "@/store/hooks";
 
 
@@ -26,32 +27,32 @@ export default function HomePage() {
   useEffect(() => {
     const loadInitialData = async () => {
       try {
-        // Use the API service to fetch different categories
+        // Use the mock API service to fetch different categories
         const [moviesResponse, trendingResponse] = await Promise.all([
-          netflixApiService.movies.getAll({ limit: 20 }),
-          netflixApiService.movies.getTrending({ limit: 10 })
+          mockNetflixApiService.content.getFeatured({ limit: 20 }),
+          mockNetflixApiService.content.getTrending({ limit: 10 })
         ]);
         
-        // Backend returns { success, message, data } - extract the data field
-        if (moviesResponse.data?.success && moviesResponse.data?.data) {
-          setFeaturedContent(moviesResponse.data.data);
+        // Mock API returns { success, message, data } - extract the data field
+        if (moviesResponse.success && moviesResponse.data) {
+          setFeaturedContent(moviesResponse.data.filter((item: any) => item.type === 'movie'));
         }
         
-        if (trendingResponse.data?.success && trendingResponse.data?.data) {
-          setTrendingContent(trendingResponse.data.data);
+        if (trendingResponse.success && trendingResponse.data) {
+          setTrendingContent(trendingResponse.data.filter((item: any) => item.type === 'movie'));
         }
         
         console.log('Content loaded successfully:', {
-          featured: moviesResponse.data?.data?.length || 0,
-          trending: trendingResponse.data?.data?.length || 0
+          featured: moviesResponse.data?.length || 0,
+          trending: trendingResponse.data?.length || 0
         });
         
       } catch (error) {
         console.error('Error loading initial data:', error);
         toast({
-          title: "Error",
-          description: "Failed to load content. Please check if backend is running on port 5000.",
-          variant: "destructive",
+          title: "Demo Mode",
+          description: "Running in demo mode with static data.",
+          variant: "default",
         });
       }
     };
@@ -67,12 +68,12 @@ export default function HomePage() {
     if (value.length > 1) {
       setSearchLoading(true);
       try {
-        // Use the API service for search
-        const response = await netflixApiService.movies.search(value, { limit: 10 });
+        // Use the mock API service for search
+        const response = await mockNetflixApiService.content.search({ q: value, limit: 10 });
         
-        // Backend returns { success, message, data } - extract the data field
-        if (response.data?.success && response.data?.data) {
-          setSearchResults(response.data.data);
+        // Mock API returns { success, message, data } - extract the data field
+        if (response.success && response.data) {
+          setSearchResults(response.data.content.filter((item: any) => item.type === 'movie'));
         } else {
           setSearchResults([]);
         }

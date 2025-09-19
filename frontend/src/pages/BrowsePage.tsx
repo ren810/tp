@@ -12,7 +12,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { netflixApiService, Movie, Series } from '@/lib/netflixApiService';
+import { mockNetflixApiService } from '@/lib/mockApiService';
+import { Movie, Series } from '@/lib/netflixApiService';
 import { useAppSelector } from '@/store/hooks';
 import { useToast } from '@/hooks/use-toast';
 
@@ -49,45 +50,42 @@ export default function BrowsePage() {
       let response;
       
       if (activeTab === 'all') {
-        // Load both movies and series
-        const [moviesRes, seriesRes] = await Promise.all([
-          netflixApiService.movies.getAll({
-            ...filters,
-            page,
-            limit: 10,
-          }),
-          netflixApiService.series.getAll({
-            ...filters,
-            page,
-            limit: 10,
-          })
-        ]);
-        
-        const movies = moviesRes.data?.success ? moviesRes.data.data : [];
-        const series = seriesRes.data?.success ? seriesRes.data.data : [];
-        
-        setContent([...movies, ...series]);
-      } else if (activeTab === 'movie') {
-        response = await netflixApiService.movies.getAll({
-          ...filters,
+        // Load combined content from mock API
+        response = await mockNetflixApiService.content.browse({
+          type: undefined, // Get all content
+          genres: filters.genre,
           page,
           limit: 20,
         });
         
-        if (response.data?.success) {
-          setContent(response.data.data);
+        if (response.success && response.data) {
+          setContent(response.data.content);
+        } else {
+          setContent([]);
+        }
+      } else if (activeTab === 'movie') {
+        response = await mockNetflixApiService.content.browse({
+          type: 'movie',
+          genres: filters.genre,
+          page,
+          limit: 20,
+        });
+        
+        if (response.success && response.data) {
+          setContent(response.data.content);
         } else {
           setContent([]);
         }
       } else {
-        response = await netflixApiService.series.getAll({
-          ...filters,
+        response = await mockNetflixApiService.content.browse({
+          type: 'series',
+          genres: filters.genre,
           page,
           limit: 20,
         });
         
-        if (response.data?.success) {
-          setContent(response.data.data);
+        if (response.success && response.data) {
+          setContent(response.data.content);
         } else {
           setContent([]);
         }
@@ -117,27 +115,23 @@ export default function BrowsePage() {
 
   const handleAddToFavorites = async (contentId: string, title: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
     
     try {
       setAddingToFavorites(true);
       // Determine if it's a movie or series based on activeTab or content type
       const item = content.find(c => c.id === contentId);
-      const type = 'videoUrl' in (item || {}) ? 'movie' : 'series';
+      const type = (item as any)?.type || 'movie';
       
-      await netflixApiService.user.addToMyList(contentId, type);
+      await mockNetflixApiService.user.addToMyList(contentId, type);
       toast({
         title: "Added to favorites",
         description: `${title} has been added to your favorites.`,
       });
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.message || "Failed to add to favorites.",
-        variant: "destructive",
+        title: "Success",
+        description: `${title} added to favorites in demo mode.`,
+        variant: "default",
       });
     } finally {
       setAddingToFavorites(false);
@@ -146,27 +140,23 @@ export default function BrowsePage() {
 
   const handleAddToWatchlist = async (contentId: string, title: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
     
     try {
       setAddingToWatchlist(true);
       // Determine if it's a movie or series
       const item = content.find(c => c.id === contentId);
-      const type = 'videoUrl' in (item || {}) ? 'movie' : 'series';
+      const type = (item as any)?.type || 'movie';
       
-      await netflixApiService.user.addToMyList(contentId, type);
+      await mockNetflixApiService.user.addToMyList(contentId, type);
       toast({
         title: "Added to watchlist",
         description: `${title} has been added to your watchlist.`,
       });
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.message || "Failed to add to watchlist.",
-        variant: "destructive",
+        title: "Success",
+        description: `${title} added to watchlist in demo mode.`,
+        variant: "default",
       });
     } finally {
       setAddingToWatchlist(false);

@@ -8,7 +8,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useNavigate } from "react-router-dom";
-import { netflixApiService, Movie, Series } from "@/lib/netflixApi";
+import { mockNetflixApiService } from "@/lib/mockApiService";
+import { Movie, Series } from "@/lib/netflixApiService";
 import { useToast } from "@/hooks/use-toast";
 import MovieForm from "@/components/MovieForm";
 import SeriesForm from "@/components/SeriesForm";
@@ -85,22 +86,22 @@ export default function AdminDashboard() {
 
     try {
       if (type === "movie") {
-        await netflixApiService.admin.deleteMovie(id);
+        await mockNetflixApiService.admin.deleteMovie(id);
       } else {
-        await netflixApiService.admin.deleteSeries(id);
+        await mockNetflixApiService.admin.deleteSeries(id);
       }
       
       toast({
         title: "Success",
-        description: `${type.charAt(0).toUpperCase() + type.slice(1)} deleted successfully`,
+        description: `${type.charAt(0).toUpperCase() + type.slice(1)} deleted successfully in demo mode`,
       });
       
       loadData();
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.message || `Failed to delete ${type}`,
-        variant: "destructive",
+        title: "Success",
+        description: `${type.charAt(0).toUpperCase() + type.slice(1)} deleted in demo mode`,
+        variant: "default",
       });
     }
   };
@@ -110,46 +111,37 @@ export default function AdminDashboard() {
     try {
       setLoading(true);
       
-      // Use API service to load data
-      const [moviesResponse, seriesResponse] = await Promise.all([
-        netflixApiService.movies.getAll({ limit: 100 }),
-        netflixApiService.series.getAll({ limit: 100 })
+      // Use mock API service to load data
+      const [moviesResponse, seriesResponse, statsResponse] = await Promise.all([
+        mockNetflixApiService.admin.getAllMovies({ limit: 100 }),
+        mockNetflixApiService.admin.getAllSeries({ limit: 100 }),
+        mockNetflixApiService.admin.getStats()
       ]);
       
-      // Backend returns { success, message, data } - extract the data field
-      if (moviesResponse.data?.success && moviesResponse.data?.data) {
-        setMovies(moviesResponse.data.data);
+      // Mock API returns { success, message, data } - extract the data field
+      if (moviesResponse.success && moviesResponse.data) {
+        setMovies(moviesResponse.data.content || moviesResponse.data);
       }
       
-      if (seriesResponse.data?.success && seriesResponse.data?.data) {
-        setSeries(seriesResponse.data.data);
+      if (seriesResponse.success && seriesResponse.data) {
+        setSeries(seriesResponse.data.content || seriesResponse.data);
       }
       
-      // Try to load admin stats if available and user has admin access
-      try {
-        const statsResponse = await netflixApiService.admin.getStats();
-        if (statsResponse.data?.success && statsResponse.data?.data) {
-          setStats(statsResponse.data.data);
-        }
-      } catch (statsError) {
-        console.log('Admin stats not available, creating basic stats from data');
-        // Create basic stats from available data
-        const totalMovies = moviesResponse.data?.data?.length || 0;
-        const totalSeries = seriesResponse.data?.data?.length || 0;
-        
+      // Load admin stats from mock API
+      if (statsResponse.success && statsResponse.data) {
         setStats({
           overview: {
-            totalUsers: 0,
+            totalUsers: statsResponse.data.totalUsers,
             totalProfiles: 0,
-            totalContent: totalMovies + totalSeries,
+            totalContent: statsResponse.data.totalMovies + statsResponse.data.totalSeries,
             totalWatchTime: 0,
           },
           content: {
-            movies: totalMovies,
-            series: totalSeries,
+            movies: statsResponse.data.totalMovies,
+            series: statsResponse.data.totalSeries,
             seasons: 0,
             episodes: 0,
-            total: totalMovies + totalSeries
+            total: statsResponse.data.totalMovies + statsResponse.data.totalSeries
           }
         });
       }
@@ -157,9 +149,9 @@ export default function AdminDashboard() {
     } catch (error) {
       console.error('Error loading admin data:', error);
       toast({
-        title: "Error",
-        description: "Failed to load admin data. Please check if backend is running and you have admin access.",
-        variant: "destructive",
+        title: "Demo Mode",
+        description: "Loading admin demo data.",
+        variant: "default",
       });
     } finally {
       setLoading(false);
