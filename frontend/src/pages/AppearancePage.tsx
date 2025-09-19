@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { ArrowLeft, User, Settings, Palette, Subtitles, Link } from "lucide-react";
+import { ArrowLeft, User, Settings, Palette, Subtitles, Link, Check } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ThemePreview } from "@/components/ThemePreview";
 import { Separator } from "@/components/ui/separator";
+import { useTheme } from "@/contexts/ThemeContext";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface SettingItem {
   id: string;
@@ -13,24 +16,12 @@ interface SettingItem {
   enabled: boolean;
 }
 
-const themes = [
-  { name: "Default", colorValue: "258 90% 66%", isActive: true },
-  { name: "Classic", colorValue: "240 100% 70%", isActive: false },
-  { name: "Blue", colorValue: "210 100% 60%", isActive: false },  
-  { name: "Teal", colorValue: "180 100% 50%", isActive: false },
-  { name: "Red", colorValue: "0 84% 60%", isActive: false },
-  { name: "Gray", colorValue: "220 10% 50%", isActive: false },
-  { name: "Green", colorValue: "120 100% 40%", isActive: false },
-  { name: "Forest", colorValue: "150 80% 35%", isActive: false },
-  { name: "Mocha", colorValue: "30 40% 50%", isActive: false },
-  { name: "Pink", colorValue: "330 100% 70%", isActive: false },
-  { name: "Noir", colorValue: "220 27% 20%", isActive: false },
-  { name: "Ember", colorValue: "20 100% 60%", isActive: false },
-  { name: "Acid", colorValue: "280 100% 60%", isActive: false },
-  { name: "Spark", colorValue: "200 100% 60%", isActive: false },
-];
+// Theme definitions moved to ThemeContext
 
 export default function AppearancePage() {
+  const { currentTheme, setTheme, themes } = useTheme();
+  const { toast } = useToast();
+
   const [settings, setSettings] = useState<SettingItem[]>([
     {
       id: "discover",
@@ -64,12 +55,19 @@ export default function AppearancePage() {
     }
   ]);
 
-  const [activeTheme, setActiveTheme] = useState("Default");
-
   const toggleSetting = (id: string) => {
     setSettings(prev => prev.map(setting => 
       setting.id === id ? { ...setting, enabled: !setting.enabled } : setting
     ));
+  };
+
+  const handleThemeChange = (themeName: string) => {
+    setTheme(themeName);
+    toast({
+      title: "Theme Changed",
+      description: `Switched to ${themes.find(t => t.name === themeName)?.displayName} theme.`,
+      duration: 2000,
+    });
   };
 
   const sidebarItems = [
@@ -179,18 +177,89 @@ export default function AppearancePage() {
 
               {/* Theme Selection */}
               <div className="space-y-6">
-                <h3 className="text-lg font-semibold">Theme Selection</h3>
-                <div className="grid grid-cols-6 gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold mb-2">Theme Selection</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Choose a theme to personalize your streaming experience. Changes are applied instantly.
+                  </p>
+                </div>
+                <div className="grid grid-cols-4 gap-4">
                   {themes.map((theme) => (
-                    <div key={theme.name} className="space-y-2">
-                      <ThemePreview
-                        name={theme.name}
-                        colorValue={theme.colorValue}
-                        isActive={activeTheme === theme.name}
-                        onClick={() => setActiveTheme(theme.name)}
-                      />
-                    </div>
+                    <Card 
+                      key={theme.name}
+                      className={`cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-glow ${
+                        currentTheme.name === theme.name 
+                          ? 'ring-2 ring-primary shadow-glow' 
+                          : 'hover:ring-1 hover:ring-primary/50'
+                      }`}
+                      onClick={() => handleThemeChange(theme.name)}
+                    >
+                      <CardContent className="p-4">
+                        <div className="space-y-3">
+                          {/* Theme Preview */}
+                          <div className="relative">
+                            <div 
+                              className="w-full h-16 rounded-lg border-2 border-border/50 overflow-hidden"
+                              style={{
+                                background: `linear-gradient(135deg, hsl(220 27% 8%), hsl(220 27% 12%))`
+                              }}
+                            >
+                              {/* Theme accent bar */}
+                              <div 
+                                className="w-full h-2"
+                                style={{ backgroundColor: `hsl(${theme.colors.primary})` }}
+                              ></div>
+                              
+                              {/* Mini UI elements */}
+                              <div className="p-2 flex flex-col justify-between h-full">
+                                <div className="flex items-center gap-1">
+                                  <div 
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: `hsl(${theme.colors.primary})` }}
+                                  ></div>
+                                  <div className="flex-1 h-1 bg-muted/50 rounded"></div>
+                                </div>
+                                <div className="space-y-0.5">
+                                  <div className="h-0.5 bg-muted/30 rounded w-3/4"></div>
+                                  <div className="h-0.5 bg-muted/30 rounded w-1/2"></div>
+                                </div>
+                                <div className="flex justify-end">
+                                  <div 
+                                    className="w-6 h-2 rounded-sm"
+                                    style={{ backgroundColor: `hsl(${theme.colors.primary})` }}
+                                  ></div>
+                                </div>
+                              </div>
+                            </div>
+                            
+                            {/* Active indicator */}
+                            {currentTheme.name === theme.name && (
+                              <div className="absolute -top-2 -right-2 w-6 h-6 bg-primary rounded-full flex items-center justify-center">
+                                <Check className="w-3 h-3 text-primary-foreground" />
+                              </div>
+                            )}
+                          </div>
+                          
+                          {/* Theme name */}
+                          <div className="text-center">
+                            <h4 className="font-medium text-sm">{theme.displayName}</h4>
+                            <div 
+                              className="w-8 h-1 rounded-full mx-auto mt-1"
+                              style={{ backgroundColor: `hsl(${theme.colors.primary})` }}
+                            ></div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
                   ))}
+                </div>
+                
+                {/* Current Theme Info */}
+                <div className="mt-6 p-4 bg-card/50 rounded-lg border">
+                  <h4 className="font-medium mb-2">Current Theme: {currentTheme.displayName}</h4>
+                  <p className="text-sm text-muted-foreground">
+                    Theme preferences are saved automatically and will persist across sessions.
+                  </p>
                 </div>
               </div>
             </div>
