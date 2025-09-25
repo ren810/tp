@@ -1,0 +1,50 @@
+/* STEP 2: Basic Theme CSS Structure */
+
+/* Default theme variables */
+:root {
+  /* Colors in HSL format (Hue Saturation Lightness) */
+  --primary: 258 90% 66%;        /* Purple */
+  --primary-dark: 258 90% 56%;   /* Darker purple */
+  --background: 220 27% 8%;      /* Dark gray */
+  --foreground: 210 40% 98%;     /* Almost white */
+  --card: 220 27% 12%;           /* Slightly lighter gray */
+  --border: 220 27% 20%;         /* Border gray */
+  
+  /* Gradients */
+  --gradient-primary: linear-gradient(135deg, hsl(258 90% 66%), hsl(258 90% 56%));
+  
+  /* Shadows */
+  --shadow-glow: 0 0 20px hsl(258 90% 66% / 0.3);
+}
+
+/* How to use these variables */
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.button {
+  background-color: hsl(var(--primary));
+  color: hsl(var(--foreground));
+  box-shadow: var(--shadow-glow);
+}
+
+.card {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+}
+
+/* Theme variations - we can define multiple themes */
+.theme-blue {
+  --primary: 210 100% 60%;        /* Blue instead of purple */
+  --primary-dark: 210 100% 50%;
+  --gradient-primary: linear-gradient(135deg, hsl(210 100% 60%), hsl(210 100% 50%));
+  --shadow-glow: 0 0 20px hsl(210 100% 60% / 0.3);
+}
+
+.theme-red {
+  --primary: 0 84% 60%;           /* Red theme */
+  --primary-dark: 0 84% 50%;
+  --gradient-primary: linear-gradient(135deg, hsl(0 84% 60%), hsl(0 84% 50%));
+  --shadow-glow: 0 0 20px hsl(0 84% 60% / 0.3);
+}
